@@ -4,11 +4,38 @@ from pathlib import Path
 import unittest
 import yaml
 
+
+class UniqueKeyLoader(yaml.SafeLoader):
+    """Reject YAML mappings that would silently overwrite earlier contract members."""
+
+
+def construct_unique_mapping(loader, node):
+    mapping = {}
+    for key_node, value_node in node.value:
+        key = loader.construct_object(key_node, deep=True)
+        try:
+            duplicate = key in mapping
+        except TypeError as exc:
+            raise yaml.constructor.ConstructorError(
+                None, None, "unhashable mapping key", key_node.start_mark
+            ) from exc
+        if duplicate:
+            raise yaml.constructor.ConstructorError(
+                None, None, f"duplicate mapping key: {key}", key_node.start_mark
+            )
+        mapping[key] = loader.construct_object(value_node, deep=True)
+    return mapping
+
+
+UniqueKeyLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, construct_unique_mapping
+)
+
 CONTRACT = Path(__file__).resolve().parents[1] / "specification/v3/openapi.yaml"
 
 
 def validate(source):
-    document = yaml.safe_load(source)
+    document = yaml.load(source, Loader=UniqueKeyLoader)
     if not isinstance(document, dict) or document.get("openapi") != "3.1.0":
         raise ValueError("expected an OpenAPI 3.1.0 document")
     schemas = document.get("components", {}).get("schemas", {})
@@ -44,6 +71,20 @@ class ContractTests(unittest.TestCase):
                                 "pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*:.+$", 1)
         self.assertNotEqual(source, broken)
         with self.assertRaises(yaml.YAMLError):
+            validate(broken)
+
+    def test_duplicate_contract_member_fails_even_if_values_agree(self):
+        source = CONTRACT.read_text(encoding="utf-8")
+        broken = source.replace("openapi: 3.1.0", "openapi: 3.1.0\\nopenapi: 3.1.0", 1)
+        self.assertNotEqual(source, broken)
+        with self.assertRaisesRegex(yaml.constructor.ConstructorError, "duplicate mapping key"):
+            validate(broken)
+
+    def test_duplicate_nested_schema_member_fails(self):
+        source = CONTRACT.read_text(encoding="utf-8")
+        broken = source.replace("    QualifiedRequest:\\n", "    QualifiedRequest:\\n      type: object\\n", 1)
+        self.assertNotEqual(source, broken)
+        with self.assertRaisesRegex(yaml.constructor.ConstructorError, "duplicate mapping key"):
             validate(broken)
 
     def test_missing_local_schema_reference_fails(self):
