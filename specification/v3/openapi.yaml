@@ -227,31 +227,7 @@ components:
           minLength: 1
         digest:
           type: string
-          pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*:.+
-      description: RFC 9457-style processing/transport problem; never a semantic negative by itself.
-      required: [type, title, status]
-      properties:
-        type:
-          type: string
-          format: uri-reference
-        title:
-          type: string
-        status:
-          type: integer
-          minimum: 400
-          maximum: 599
-        detail:
-          type: string
-        instance:
-          type: string
-          format: uri-reference
-        unsupported_critical_context:
-          type: array
-          items: { type: string }
-        unsupported_profiles:
-          type: array
-          items: { type: string }
-
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*:.+$'
           description: Algorithm-qualified opaque binding; not proof of authority or authenticity by itself.
         recorded_at:
           type: string
