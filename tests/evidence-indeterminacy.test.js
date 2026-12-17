@@ -84,9 +84,29 @@ test('not-applicable remains distinct from not-listed at evaluator layer', () =>
   const notApplicable = evaluate(RECORD_STATES.NOT_APPLICABLE);
   const notListed = evaluate(RECORD_STATES.NOT_LISTED);
   assert.equal(notApplicable.evidence_state, EVIDENCE_STATES.SUFFICIENT);
+  assert.equal(notApplicable.decision, DECISIONS.NOT_APPLICABLE);
+  assert.equal(notListed.decision, DECISIONS.AUTHORITATIVE_NEGATIVE);
+  assert.notEqual(notApplicable.decision, notListed.decision);
   assert.equal(notApplicable.reason, REASONS.NOT_APPLICABLE);
   assert.equal(notListed.reason, REASONS.AUTHORITATIVE_ABSENCE);
   assert.notEqual(notApplicable.reason, notListed.reason);
+});
+
+test('not-applicable does not become authoritative negative or positive when evidence is sufficient', () => {
+  const result = evaluate(RECORD_STATES.NOT_APPLICABLE);
+  assert.equal(result.decision, DECISIONS.NOT_APPLICABLE);
+  assert.notEqual(result.decision, DECISIONS.AUTHORITATIVE_NEGATIVE);
+  assert.notEqual(result.decision, DECISIONS.POSITIVE);
+  assert.equal(result.reason, REASONS.NOT_APPLICABLE);
+});
+
+test('stale or non-authoritative not-applicable evidence remains indeterminate', () => {
+  const stale = evaluate(RECORD_STATES.NOT_APPLICABLE, {}, '2026-09-11T12:00:00Z');
+  const unauthorized = evaluate(RECORD_STATES.NOT_APPLICABLE, { authoritative: false });
+  assert.equal(stale.decision, DECISIONS.INDETERMINATE);
+  assert.equal(stale.evidence_state, EVIDENCE_STATES.STALE);
+  assert.equal(unauthorized.decision, DECISIONS.INDETERMINATE);
+  assert.equal(unauthorized.evidence_state, EVIDENCE_STATES.NON_AUTHORITATIVE);
 });
 
 test('revoked and expired evidence are sufficient material-dependent negatives', () => {
