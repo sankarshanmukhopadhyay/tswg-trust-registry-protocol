@@ -72,7 +72,8 @@ function createEvidenceSource(input) {
 
 function isFresh(source, at) {
   const evaluation = time(at, 'evaluation_time') || new Date();
-  if (!source.observed_at && !source.next_update) return false;
+  // An observation timestamp alone does not establish a freshness bound.
+  if (!source.next_update) return false;
   if (source.observed_at && evaluation < new Date(source.observed_at)) return false;
   if (source.next_update && evaluation > new Date(source.next_update)) return false;
   return true;

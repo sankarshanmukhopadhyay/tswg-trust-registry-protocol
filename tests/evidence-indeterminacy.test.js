@@ -105,6 +105,34 @@ test('source without temporal freshness evidence is stale/indeterminate', () => 
   assert.equal(result.decision, DECISIONS.INDETERMINATE);
 });
 
+test('an old observation without a freshness deadline cannot authorize a positive', () => {
+  const result = evaluate(RECORD_STATES.LISTED_APPLICABLE, {
+    observed_at: '2001-01-01T00:00:00Z',
+    next_update: undefined
+  });
+  assert.equal(result.fresh, false);
+  assert.equal(result.evidence_state, EVIDENCE_STATES.STALE);
+  assert.equal(result.decision, DECISIONS.INDETERMINATE);
+  assert.equal(result.reason, REASONS.EVIDENCE_STALE);
+});
+
+test('a recent observation without a freshness deadline is still unbounded', () => {
+  const result = evaluate(RECORD_STATES.LISTED_APPLICABLE, {
+    observed_at: '2026-09-09T11:59:59Z',
+    next_update: undefined
+  });
+  assert.equal(result.decision, DECISIONS.INDETERMINATE);
+  assert.equal(result.evidence_state, EVIDENCE_STATES.STALE);
+});
+
+test('a declared deadline permits positive only through its inclusive boundary', () => {
+  const atDeadline = evaluate(RECORD_STATES.LISTED_APPLICABLE, {}, '2026-09-10T08:00:00Z');
+  const afterDeadline = evaluate(RECORD_STATES.LISTED_APPLICABLE, {}, '2026-09-10T08:00:00.001Z');
+  assert.equal(atDeadline.decision, DECISIONS.POSITIVE);
+  assert.equal(afterDeadline.decision, DECISIONS.INDETERMINATE);
+  assert.equal(afterDeadline.evidence_state, EVIDENCE_STATES.STALE);
+});
+
 test('evidence state is independent from decision state', () => {
   assert.equal(evaluate(RECORD_STATES.LISTED_APPLICABLE).evidence_state, EVIDENCE_STATES.SUFFICIENT);
   assert.equal(evaluate(RECORD_STATES.NOT_LISTED).evidence_state, EVIDENCE_STATES.SUFFICIENT);
