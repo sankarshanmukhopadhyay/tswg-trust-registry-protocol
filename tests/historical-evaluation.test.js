@@ -5,7 +5,7 @@ const materialId = 'urn:sha256:c1';
 function assertion(overrides = {}) { return { verification_material_id: materialId, state: HISTORICAL_STATES.VALID, effective_from: '2026-01-01T00:00:00Z', effective_until: '2026-09-01T00:00:00Z', source_id: 'ni:///sha-256;history-source', authoritative: true, complete_for_scope: true, evidence_digest: 'sha256:history-1', ...overrides }; }
 test('later revocation MUST NOT be projected backwards over authoritative historical validity', () => { const assertions = [assertion(), assertion({ state: HISTORICAL_STATES.REVOKED, effective_from: '2026-09-01T00:00:00Z', effective_until: undefined, evidence_digest: 'sha256:history-2' })]; const june = evaluateHistoricalMaterial(materialId, assertions, '2026-06-01T00:00:00Z'); assert.equal(june.decision, HISTORICAL_DECISIONS.POSITIVE); assert.equal(june.historical_state, HISTORICAL_STATES.VALID); const september = evaluateHistoricalMaterial(materialId, assertions, '2026-09-02T00:00:00Z'); assert.equal(september.decision, HISTORICAL_DECISIONS.AUTHORITATIVE_NEGATIVE); assert.equal(september.historical_state, HISTORICAL_STATES.REVOKED); });
 test('no covering historical evidence is indeterminate rather than reconstructed from current state', () => { const result = evaluateHistoricalMaterial(materialId, [assertion({ effective_from: '2026-09-01T00:00:00Z', effective_until: undefined, state: HISTORICAL_STATES.REVOKED })], '2026-06-01T00:00:00Z'); assert.equal(result.decision, HISTORICAL_DECISIONS.INDETERMINATE); assert.equal(result.reason, HISTORICAL_REASONS.NO_COVERING_EVIDENCE); });
-test('conflicting authoritative historical assertions are indeterminate', () => { const result = evaluateHistoricalMaterial(materialId, [assertion(), assertion({ state: HISTORICAL_STATES.REVOKED, evidence_digest: 'sha256:conflict' })], '2026-06-01T00:00:00Z'); assert.equal(result.decision, HISTORICAL_DECISIONS.INDETERMINATE); assert.equal(result.reason, HISTORICAL_REASONS.CONFLICTING_EVIDENCE); });
+test('conflicting authoritative historical assertions are indeterminate', () => { const result = evaluateHistoricalMaterial(materialId, [assertion(), assertion({ state: HISTORICAL_STATES.REVOKED, source_id: 'ni:///sha-256;conflicting-history-source', evidence_digest: 'sha256:conflict' })], '2026-06-01T00:00:00Z'); assert.equal(result.decision, HISTORICAL_DECISIONS.INDETERMINATE); assert.equal(result.reason, HISTORICAL_REASONS.CONFLICTING_EVIDENCE); });
 test('non-authoritative historical evidence cannot establish past validity', () => { const result = evaluateHistoricalMaterial(materialId, [assertion({ authoritative: false })], '2026-06-01T00:00:00Z'); assert.equal(result.decision, HISTORICAL_DECISIONS.INDETERMINATE); assert.equal(result.reason, HISTORICAL_REASONS.NON_AUTHORITATIVE); });
 test('incomplete historical evidence cannot establish past validity', () => { const result = evaluateHistoricalMaterial(materialId, [assertion({ complete_for_scope: false })], '2026-06-01T00:00:00Z'); assert.equal(result.decision, HISTORICAL_DECISIONS.INDETERMINATE); assert.equal(result.reason, HISTORICAL_REASONS.INCOMPLETE); });
 test('rotation establishes different states at different historical times', () => { const before = assertion({ effective_until: '2026-04-01T00:00:00Z' }); const after = assertion({ state: HISTORICAL_STATES.SUPERSEDED, effective_from: '2026-04-01T00:00:00Z', effective_until: undefined, evidence_digest: 'sha256:c1-superseded' }); assert.equal(evaluateHistoricalMaterial(materialId, [before, after], '2026-03-15T00:00:00Z').historical_state, HISTORICAL_STATES.VALID); assert.equal(evaluateHistoricalMaterial(materialId, [before, after], '2026-04-15T00:00:00Z').historical_state, HISTORICAL_STATES.SUPERSEDED); });
@@ -29,4 +29,31 @@ test('dangling supersession cannot establish retrospective revocation', () => {
 });
 test('evidence cutoff must not precede subject time', () => {
   assert.throws(()=>evaluateHistoricalMaterial(materialId,[original],'2026-01-15T00:00:00Z','2026-01-14T00:00:00Z'),RangeError);
+});
+
+// §6A: a correction must not silently suppress two distinct assertions sharing a source ID.
+test('historical source-id collision cannot erase conflicting revocation evidence', () => {
+  const first = assertion({ source_id: 'urn:record:old', recorded_at: '2026-01-10T00:00:00Z', effective_until: undefined });
+  const conflicting = assertion({ source_id: 'urn:record:old', recorded_at: '2026-01-11T00:00:00Z', state: HISTORICAL_STATES.REVOKED, effective_until: undefined });
+  const purportedCorrection = assertion({ source_id: 'urn:record:new', recorded_at: '2026-02-20T00:00:00Z', supersedes_source_id: 'urn:record:old', effective_until: undefined });
+  const result = evaluateHistoricalMaterial(materialId, [first, conflicting, purportedCorrection], '2026-01-15T00:00:00Z', '2026-11-10T00:00:00Z');
+  assert.equal(result.decision, HISTORICAL_DECISIONS.INDETERMINATE);
+  assert.equal(result.reason, HISTORICAL_REASONS.AMBIGUOUS_SOURCE_ID);
+  assert.equal(result.evidence.length, 3);
+});
+
+test('duplicate historical source IDs remain indeterminate without supersession', () => {
+  const result = evaluateHistoricalMaterial(materialId, [
+    assertion({ source_id: 'urn:record:duplicate', recorded_at: '2026-01-10T00:00:00Z' }),
+    assertion({ source_id: 'urn:record:duplicate', recorded_at: '2026-01-11T00:00:00Z', state: HISTORICAL_STATES.REVOKED })
+  ], '2026-01-15T00:00:00Z', '2026-11-10T00:00:00Z');
+  assert.equal(result.decision, HISTORICAL_DECISIONS.INDETERMINATE);
+  assert.equal(result.reason, HISTORICAL_REASONS.AMBIGUOUS_SOURCE_ID);
+});
+
+test('future-recorded duplicate does not change earlier as-known-at result', () => {
+  const first = assertion({ source_id: 'urn:record:old', recorded_at: '2026-01-10T00:00:00Z' });
+  const later = assertion({ source_id: 'urn:record:old', recorded_at: '2026-02-10T00:00:00Z', state: HISTORICAL_STATES.REVOKED });
+  const result = evaluateHistoricalMaterial(materialId, [first, later], '2026-01-15T00:00:00Z', '2026-01-15T00:00:00Z');
+  assert.equal(result.decision, HISTORICAL_DECISIONS.POSITIVE);
 });

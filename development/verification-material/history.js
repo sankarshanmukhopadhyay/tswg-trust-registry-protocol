@@ -14,7 +14,8 @@ const HISTORICAL_REASONS = Object.freeze({
   NON_AUTHORITATIVE: 'historical-source-non-authoritative',
   INCOMPLETE: 'historical-source-incomplete',
   RECORDING_TIME_MISSING: 'historical-recording-time-missing',
-  INVALID_SUPERSESSION: 'historical-supersession-invalid'
+  INVALID_SUPERSESSION: 'historical-supersession-invalid',
+  AMBIGUOUS_SOURCE_ID: 'historical-source-id-ambiguous'
 });
 
 const HISTORICAL_STATES = Object.freeze({
@@ -72,6 +73,12 @@ function evaluateHistoricalMaterial(materialId, assertions, at, evidenceAsOf) {
     return result(HISTORICAL_DECISIONS.INDETERMINATE, HISTORICAL_REASONS.RECORDING_TIME_MISSING, materialId, evaluation, [], undefined, cutoff);
   }
   const eligible = cutoff ? relevant.filter((entry) => new Date(entry.recorded_at) <= cutoff) : relevant;
+  // A supersession target must identify exactly one eligible assertion.
+  // Otherwise a source-id collision could silently erase conflicting history.
+  const sourceIds = eligible.map((entry) => entry.source_id);
+  if (sourceIds.some((id, index) => typeof id !== 'string' || id.trim() === '' || sourceIds.indexOf(id) !== index)) {
+    return result(HISTORICAL_DECISIONS.INDETERMINATE, HISTORICAL_REASONS.AMBIGUOUS_SOURCE_ID, materialId, evaluation, eligible, undefined, cutoff);
+  }
   const superseded = new Set();
   for (const entry of eligible) {
     if (!entry.supersedes_source_id) continue;
