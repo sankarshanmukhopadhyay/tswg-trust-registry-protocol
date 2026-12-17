@@ -30,3 +30,30 @@ test('dangling supersession cannot establish retrospective revocation', () => {
 test('evidence cutoff must not precede subject time', () => {
   assert.throws(()=>evaluateHistoricalMaterial(materialId,[original],'2026-01-15T00:00:00Z','2026-01-14T00:00:00Z'),RangeError);
 });
+
+// §6A: a correction must not silently suppress two distinct assertions sharing a source ID.
+test('historical source-id collision cannot erase conflicting revocation evidence', () => {
+  const first = assertion({ source_id: 'urn:record:old', recorded_at: '2026-01-10T00:00:00Z', effective_until: undefined });
+  const conflicting = assertion({ source_id: 'urn:record:old', recorded_at: '2026-01-11T00:00:00Z', state: HISTORICAL_STATES.REVOKED, effective_until: undefined });
+  const purportedCorrection = assertion({ source_id: 'urn:record:new', recorded_at: '2026-02-20T00:00:00Z', supersedes_source_id: 'urn:record:old', effective_until: undefined });
+  const result = evaluateHistoricalMaterial(materialId, [first, conflicting, purportedCorrection], '2026-01-15T00:00:00Z', '2026-11-10T00:00:00Z');
+  assert.equal(result.decision, HISTORICAL_DECISIONS.INDETERMINATE);
+  assert.equal(result.reason, HISTORICAL_REASONS.AMBIGUOUS_SOURCE_ID);
+  assert.equal(result.evidence.length, 3);
+});
+
+test('duplicate historical source IDs remain indeterminate without supersession', () => {
+  const result = evaluateHistoricalMaterial(materialId, [
+    assertion({ source_id: 'urn:record:duplicate', recorded_at: '2026-01-10T00:00:00Z' }),
+    assertion({ source_id: 'urn:record:duplicate', recorded_at: '2026-01-11T00:00:00Z', state: HISTORICAL_STATES.REVOKED })
+  ], '2026-01-15T00:00:00Z', '2026-11-10T00:00:00Z');
+  assert.equal(result.decision, HISTORICAL_DECISIONS.INDETERMINATE);
+  assert.equal(result.reason, HISTORICAL_REASONS.AMBIGUOUS_SOURCE_ID);
+});
+
+test('future-recorded duplicate does not change earlier as-known-at result', () => {
+  const first = assertion({ source_id: 'urn:record:old', recorded_at: '2026-01-10T00:00:00Z' });
+  const later = assertion({ source_id: 'urn:record:old', recorded_at: '2026-02-10T00:00:00Z', state: HISTORICAL_STATES.REVOKED });
+  const result = evaluateHistoricalMaterial(materialId, [first, later], '2026-01-15T00:00:00Z', '2026-01-15T00:00:00Z');
+  assert.equal(result.decision, HISTORICAL_DECISIONS.POSITIVE);
+});
