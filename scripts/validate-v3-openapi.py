@@ -75,14 +75,14 @@ class ContractTests(unittest.TestCase):
 
     def test_duplicate_contract_member_fails_even_if_values_agree(self):
         source = CONTRACT.read_text(encoding="utf-8")
-        broken = source.replace("openapi: 3.1.0", "openapi: 3.1.0\\nopenapi: 3.1.0", 1)
+        broken = source.replace("openapi: 3.1.0", "openapi: 3.1.0\nopenapi: 3.1.0", 1)
         self.assertNotEqual(source, broken)
         with self.assertRaisesRegex(yaml.constructor.ConstructorError, "duplicate mapping key"):
             validate(broken)
 
     def test_duplicate_nested_schema_member_fails(self):
         source = CONTRACT.read_text(encoding="utf-8")
-        broken = source.replace("    QualifiedRequest:\\n", "    QualifiedRequest:\\n      type: object\\n", 1)
+        broken = source.replace("    QualifiedRequest:\n", "    QualifiedRequest:\n      type: object\n", 1)
         self.assertNotEqual(source, broken)
         with self.assertRaisesRegex(yaml.constructor.ConstructorError, "duplicate mapping key"):
             validate(broken)
