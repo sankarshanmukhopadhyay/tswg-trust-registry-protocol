@@ -3,6 +3,7 @@ name: Downstream reference-model tests
 on:
   push:
     branches:
+      - 'draft/next-trqp'
       - 'feat/verification-material-reference'
       - 'feat/wp*'
       - 'test/wp*'
