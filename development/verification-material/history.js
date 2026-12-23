@@ -3,12 +3,14 @@
 const HISTORICAL_DECISIONS = Object.freeze({
   POSITIVE: 'positive',
   AUTHORITATIVE_NEGATIVE: 'authoritative-negative',
+  NOT_APPLICABLE: 'not-applicable',
   INDETERMINATE: 'indeterminate'
 });
 
 const HISTORICAL_REASONS = Object.freeze({
   STATE_ESTABLISHED: 'historical-state-established',
   STATE_NEGATIVE: 'historical-state-negative',
+  STATE_NOT_APPLICABLE: 'historical-state-not-applicable',
   NO_COVERING_EVIDENCE: 'no-covering-historical-evidence',
   CONFLICTING_EVIDENCE: 'conflicting-historical-evidence',
   NON_AUTHORITATIVE: 'historical-source-non-authoritative',
@@ -98,6 +100,9 @@ function evaluateHistoricalMaterial(materialId, assertions, at, evidenceAsOf) {
 
   if (states[0] === HISTORICAL_STATES.VALID) {
     return result(HISTORICAL_DECISIONS.POSITIVE, HISTORICAL_REASONS.STATE_ESTABLISHED, materialId, evaluation, covering, states[0], cutoff);
+  }
+  if (states[0] === HISTORICAL_STATES.NOT_APPLICABLE) {
+    return result(HISTORICAL_DECISIONS.NOT_APPLICABLE, HISTORICAL_REASONS.STATE_NOT_APPLICABLE, materialId, evaluation, covering, states[0], cutoff);
   }
   return result(HISTORICAL_DECISIONS.AUTHORITATIVE_NEGATIVE, HISTORICAL_REASONS.STATE_NEGATIVE, materialId, evaluation, covering, states[0], cutoff);
 }
