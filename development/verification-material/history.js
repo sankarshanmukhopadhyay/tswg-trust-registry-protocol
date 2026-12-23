@@ -67,7 +67,6 @@ function evaluateHistoricalMaterial(materialId, assertions, at, evidenceAsOf) {
   const evaluation = parseTime(at, 'evaluation_time');
   const normalized = assertions.map(createHistoricalAssertion).filter((entry) => entry.verification_material_id === materialId);
   const cutoff = evidenceAsOf === undefined ? undefined : parseTime(evidenceAsOf, 'evidence_as_of');
-  if (cutoff && cutoff < evaluation) throw new RangeError('evidence_as_of must not precede evaluation time');
   const relevant = normalized.filter((entry) => covers(entry, evaluation.toISOString()));
   if (cutoff && relevant.some((entry) => !entry.recorded_at)) {
     return result(HISTORICAL_DECISIONS.INDETERMINATE, HISTORICAL_REASONS.RECORDING_TIME_MISSING, materialId, evaluation, [], undefined, cutoff);

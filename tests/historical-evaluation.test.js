@@ -27,8 +27,50 @@ test('missing authoritative recording timestamp cannot establish as-known-at sta
 test('dangling supersession cannot establish retrospective revocation', () => {
   assert.equal(evaluateHistoricalMaterial(materialId,[correction],'2026-01-15T00:00:00Z','2026-11-10T00:00:00Z').reason,HISTORICAL_REASONS.INVALID_SUPERSESSION);
 });
-test('evidence cutoff must not precede subject time', () => {
-  assert.throws(()=>evaluateHistoricalMaterial(materialId,[original],'2026-01-15T00:00:00Z','2026-01-14T00:00:00Z'),RangeError);
+test('as-known-at cutoff is independent of future effective time for advance-recorded state', () => {
+  const planned = assertion({
+    source_id: 'urn:record:planned',
+    recorded_at: '2026-01-10T00:00:00Z',
+    effective_from: '2026-03-01T00:00:00Z',
+    effective_until: undefined
+  });
+  const result = evaluateHistoricalMaterial(materialId, [planned], '2026-04-01T00:00:00Z', '2026-02-01T00:00:00Z');
+  assert.equal(result.decision, HISTORICAL_DECISIONS.POSITIVE);
+  assert.equal(result.evidence_as_of, '2026-02-01T00:00:00.000Z');
+  assert.equal(result.evaluation_time, '2026-04-01T00:00:00.000Z');
+});
+
+test('future-recorded retroactive state must not override earlier evidence cutoff', () => {
+  const early = assertion({
+    source_id: 'urn:record:early',
+    recorded_at: '2026-01-10T00:00:00Z',
+    effective_from: '2026-03-01T00:00:00Z',
+    effective_until: undefined
+  });
+  const retroactive = assertion({
+    source_id: 'urn:record:retroactive',
+    recorded_at: '2026-05-01T00:00:00Z',
+    effective_from: '2026-03-01T00:00:00Z',
+    effective_until: undefined,
+    state: HISTORICAL_STATES.REVOKED,
+    supersedes_source_id: 'urn:record:early'
+  });
+  const asKnown = evaluateHistoricalMaterial(materialId, [early, retroactive], '2026-04-01T00:00:00Z', '2026-02-01T00:00:00Z');
+  const laterKnown = evaluateHistoricalMaterial(materialId, [early, retroactive], '2026-04-01T00:00:00Z', '2026-06-01T00:00:00Z');
+  assert.equal(asKnown.decision, HISTORICAL_DECISIONS.POSITIVE);
+  assert.equal(laterKnown.decision, HISTORICAL_DECISIONS.AUTHORITATIVE_NEGATIVE);
+  assert.equal(laterKnown.historical_state, HISTORICAL_STATES.REVOKED);
+});
+
+test('missing as-known-at evidence remains indeterminate even for future effective time', () => {
+  const laterRecorded = assertion({
+    recorded_at: '2026-03-15T00:00:00Z',
+    effective_from: '2026-04-01T00:00:00Z',
+    effective_until: undefined
+  });
+  const result = evaluateHistoricalMaterial(materialId, [laterRecorded], '2026-05-01T00:00:00Z', '2026-02-01T00:00:00Z');
+  assert.equal(result.decision, HISTORICAL_DECISIONS.INDETERMINATE);
+  assert.equal(result.reason, HISTORICAL_REASONS.NO_COVERING_EVIDENCE);
 });
 
 // §6A: a correction must not silently suppress two distinct assertions sharing a source ID.
