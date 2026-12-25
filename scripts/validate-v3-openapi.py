@@ -80,13 +80,17 @@ def validate(source):
     request = schemas["QualifiedRequest"]
     if request.get("additionalProperties") is not False:
         raise ValueError("qualified request must reject undeclared top-level members")
-    if not {"trqp_version", "entity_id", "authority_id", "action", "resource"} <= set(request.get("required", [])):
+    if not {"trqp_version", "proposition_type", "entity_id", "authority_id", "action", "resource"} <= set(request.get("required", [])):
         raise ValueError("qualified request lost mandatory proposition fields")
     if request.get("properties", {}).get("trqp_version", {}).get("const") != "3.0-candidate":
         raise ValueError("candidate request version is not fixed")
 
+    if request.get("properties", {}).get("proposition_type", {}).get("enum") != ["authorization", "recognition"]:
+        raise ValueError("proposition type must distinguish authorization and recognition")
     response = schemas["SemanticResponse"]
-    if not {"decision", "reason", "evaluation_time", "evidence_state"} <= set(response.get("required", [])):
+    if response.get("properties", {}).get("evaluated_proposition", {}).get("$ref") != "#/components/schemas/QualifiedRequest":
+        raise ValueError("semantic response is not bound to the qualified request")
+    if not {"evaluated_proposition", "decision", "reason", "evaluation_time", "evidence_state"} <= set(response.get("required", [])):
         raise ValueError("semantic response lost mandatory decision or evidence fields")
     decisions = response.get("properties", {}).get("decision", {}).get("enum", [])
     if not isinstance(decisions, list) or set(decisions) != {"positive", "negative", "indeterminate", "not-applicable"} or len(decisions) != 4:
@@ -128,11 +132,29 @@ class ContractTests(unittest.TestCase):
             validate(broken)
 
 
+    def test_removing_proposition_type_fails(self):
+        source = CONTRACT.read_text(encoding="utf-8")
+        broken = source.replace(
+            "required: [trqp_version, proposition_type, entity_id, authority_id, action, resource]",
+            "required: [trqp_version, entity_id, authority_id, action, resource]", 1)
+        self.assertNotEqual(source, broken)
+        with self.assertRaisesRegex(ValueError, "lost mandatory proposition"):
+            validate(broken)
+
+    def test_removing_response_proposition_binding_fails(self):
+        source = CONTRACT.read_text(encoding="utf-8")
+        broken = source.replace(
+            "required: [evaluated_proposition, decision, reason, evaluation_time, evidence_state]",
+            "required: [decision, reason, evaluation_time, evidence_state]", 1)
+        self.assertNotEqual(source, broken)
+        with self.assertRaisesRegex(ValueError, "semantic response lost mandatory"):
+            validate(broken)
+
     def test_removing_semantic_decision_requirement_fails(self):
         source = CONTRACT.read_text(encoding="utf-8")
         broken = source.replace(
-            "required: [decision, reason, evaluation_time, evidence_state]",
-            "required: [reason, evaluation_time, evidence_state]", 1
+            "required: [evaluated_proposition, decision, reason, evaluation_time, evidence_state]",
+            "required: [evaluated_proposition, reason, evaluation_time, evidence_state]", 1
         )
         self.assertNotEqual(source, broken)
         with self.assertRaisesRegex(ValueError, "semantic response lost mandatory"):
@@ -179,8 +201,8 @@ class ContractTests(unittest.TestCase):
     def test_removing_mandatory_proposition_identity_fails(self):
         source = CONTRACT.read_text(encoding="utf-8")
         broken = source.replace(
-            "required: [trqp_version, entity_id, authority_id, action, resource]",
-            "required: [trqp_version, entity_id, action, resource]", 1
+            "required: [trqp_version, proposition_type, entity_id, authority_id, action, resource]",
+            "required: [trqp_version, proposition_type, entity_id, action, resource]", 1
         )
         self.assertNotEqual(source, broken)
         with self.assertRaisesRegex(ValueError, "lost mandatory proposition fields"):
