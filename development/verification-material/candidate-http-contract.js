@@ -1,0 +1,94 @@
+'use strict';
+
+// Downstream candidate HTTP exchange assurance. This is not the approved v2
+// contract, a generic trust decision engine, or an upstream-adopted binding.
+const TYPES = new Set(['authorization', 'recognition']);
+const DECISIONS = new Set(['positive', 'negative', 'indeterminate', 'not-applicable']);
+const INSUFFICIENT = new Set(['incomplete', 'stale', 'unavailable', 'non-authoritative', 'conflicting', 'unknown']);
+const CORE_REASONS = Object.freeze({
+  positive: new Set(['established', 'evidence-supports-proposition']),
+  negative: new Set(['not-listed', 'revoked', 'expired', 'superseded', 'wrong-purpose', 'wrong-resource', 'material-mismatch']),
+  indeterminate: new Set(['source-unavailable', 'source-non-authoritative', 'evidence-incomplete', 'evidence-stale', 'evidence-conflicting', 'evidence-unknown', 'historical-evidence-incomplete', 'unsupported-critical-context', 'required-profile-unsupported', 'profile-contract-unsatisfied']),
+  'not-applicable': new Set(['outside-scope'])
+});
+
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map(k => [k, canonical(value[k])]));
+  }
+  return value;
+}
+function same(a, b) { return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b)); }
+function text(v) { return typeof v === 'string' && v.trim().length > 0; }
+function datetime(v) { return text(v) && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(v) && !Number.isNaN(Date.parse(v)); }
+function strings(v) { return Array.isArray(v) && v.every(text) && new Set(v).size === v.length; }
+
+function validateCandidateExchange(request, response) {
+  const errors = [];
+  if (!request || typeof request !== 'object' || Array.isArray(request)) return { valid: false, errors: ['request-not-object'] };
+  if (!response || typeof response !== 'object' || Array.isArray(response)) return { valid: false, errors: ['response-not-object'] };
+  if (request.trqp_version !== '3.0-candidate') errors.push('unsupported-contract');
+  if (!TYPES.has(request.proposition_type)) errors.push('missing-or-unsupported-proposition-type');
+  for (const field of ['entity_id', 'authority_id', 'action', 'resource']) {
+    if (!text(request[field])) errors.push('missing-proposition-field:' + field);
+  }
+  if (request.critical_context !== undefined && !strings(request.critical_context)) errors.push('malformed-critical-context');
+  if (request.required_profiles !== undefined && !strings(request.required_profiles)) errors.push('malformed-required-profiles');
+  const context = request.context === undefined ? {} : request.context;
+  if (!context || typeof context !== 'object' || Array.isArray(context)) {
+    errors.push('malformed-context');
+  } else {
+    for (const key of request.critical_context || []) {
+      if (!Object.hasOwn(context, key)) errors.push('missing-critical-context:' + key);
+    }
+    for (const field of ['time', 'effective_at', 'evidence_as_of']) {
+      if (context[field] !== undefined && !datetime(context[field])) errors.push('invalid-context-time:' + field);
+    }
+    if (context.verification_material !== undefined && !text(context.verification_material)) errors.push('invalid-verification-material');
+    if (context.verification_material !== undefined && !(request.critical_context || []).includes('verification_material')) errors.push('material-not-critical');
+    const bitemporal = context.effective_at !== undefined || context.evidence_as_of !== undefined;
+    if (bitemporal && (!datetime(context.effective_at) || !datetime(context.evidence_as_of) ||
+      !(request.critical_context || []).includes('effective_at') ||
+      !(request.critical_context || []).includes('evidence_as_of') ||
+      !(request.required_profiles || []).includes('bitemporal-history'))) errors.push('bitemporal-contract-not-negotiated');
+  }
+  if (!same(response.evaluated_proposition, request)) errors.push('proposition-binding-mismatch');
+  if (!DECISIONS.has(response.decision)) errors.push('unsupported-decision');
+  if (!datetime(response.evaluation_time)) errors.push('missing-or-invalid-evaluation-time');
+  if (!text(response.reason)) errors.push('missing-reason');
+  else {
+    const core = CORE_REASONS[response.decision];
+    if (!core?.has(response.reason)) {
+      // A namespaced reason is valid only under its explicitly required profile.
+      const parts = response.reason.split(':');
+      if (parts.length !== 2 || !text(parts[0]) || !/^[a-z][a-z0-9-]*$/.test(parts[1]) ||
+          !(request.required_profiles || []).includes(parts[0])) errors.push('unsupported-reason');
+    }
+  }
+  if (request.proposition_type === 'authorization' && Object.hasOwn(response, 'recognized')) errors.push('cross-type-recognition');
+  if (request.proposition_type === 'recognition' && Object.hasOwn(response, 'authorized')) errors.push('cross-type-authorization');
+  const key = request.proposition_type === 'authorization' ? 'authorized' : 'recognized';
+  if (response.decision === 'positive' || response.decision === 'negative') {
+    if (response[key] !== (response.decision === 'positive')) errors.push('decision-type-boolean-mismatch');
+  } else if (response[key] === true) errors.push('nonpositive-boolean');
+  if (response.decision === 'positive' || response.decision === 'negative' || response.decision === 'not-applicable') {
+    if (response.evidence_state !== 'sufficient') errors.push('conclusive-without-sufficient-evidence');
+  } else if (!INSUFFICIENT.has(response.evidence_state) && response.evidence_state !== 'sufficient') {
+    errors.push('invalid-evidence-state');
+  }
+  const c = context && typeof context === 'object' && !Array.isArray(context) ? context : {};
+  for (const field of ['effective_at', 'evidence_as_of']) {
+    if (c[field] !== undefined && response[field] !== c[field]) errors.push('temporal-binding-mismatch:' + field);
+    if (c[field] === undefined && response[field] !== undefined) errors.push('unrequested-temporal-claim:' + field);
+  }
+  // Evidence status and reason are orthogonal, but a known insufficiency
+  // reason cannot claim sufficient evidence.
+  const reasonStates = {'evidence-stale':'stale','evidence-incomplete':'incomplete',
+    'source-unavailable':'unavailable','source-non-authoritative':'non-authoritative',
+    'evidence-conflicting':'conflicting','evidence-unknown':'unknown'};
+  if (Object.hasOwn(reasonStates, response.reason) && response.evidence_state !== reasonStates[response.reason]) errors.push('reason-evidence-state-mismatch');
+  return { valid: errors.length === 0, errors };
+}
+
+module.exports = { validateCandidateExchange };
