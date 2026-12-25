@@ -29,6 +29,20 @@ The stable candidate requirement IDs are defined in [`REQUIREMENTS.md`](REQUIREM
 | `TRQP3-AUD-*` | reconstructable decision and agent replacement | agentic audit/replacement vectors; operational guidance | covered-local |
 | `TRQP3-COMP-*` | explicit migration, no inferred compatibility | v2/candidate negotiation and migration tests | covered-local |
 
+## R03–R07 candidate HTTP convergence evidence (bounded)
+
+This table supplements family-level coverage. It **does not** change the canonical status of the older development reference JSON Schema or certify an independently interoperable wire contract.
+
+| Finding | Requirement(s) | Executed consumer/contract path | Remaining assurance |
+| --- | --- | --- | --- |
+| R03 wire result and model mapping | `TRQP3-DEC-001`, `TRQP3-RESP-001` | `development/verification-material/candidate-http-contract.js`; `tests/candidate-http-contract.test.js` checked one-way legacy-to-HTTP serialization; `scripts/validate-v3-openapi.py` catches missing typed/bound members | Full production producer/consumer parity; explicit migration or retirement of legacy development response schema |
+| R04 reason meaning and profile extension | `TRQP3-DEC-001`, `TRQP3-PROF-001` | Consumer tests reject unknown/unnegotiated extension reason and reason/evidence mismatch | Governed external reason registry/profile interop; verified negotiation provenance remains caller-supplied |
+| R05 query kind | `TRQP3-PROP-001`, `TRQP3-REC-001` | Authorization/recognition substitution negative cases against exact typed request | Independent consumer interop |
+| R06 response proposition binding | `TRQP3-PROP-001`, `TRQP3-RESP-001` | Consumer compares entire `evaluated_proposition` with issued request; tests subject, authority, action, resource, material, critical context and profile substitution | Authenticity/transport protection, privacy/minimization assessment for echoed request, independent verifier acceptance |
+| R07 time coordinates | `TRQP3-TIME-001`–`006` | Separate `evaluation_time`, `context.time`, `effective_at` and `evidence_as_of` checks; adverse cutoff/alias tests | Historical record completeness and end-to-end #79 bitemporal behavior |
+
+**Status:** author-side reference evidence only. Passing CI is not upstream adoption, consumer interoperability or authorized closure of R03–R07.
+
 ## Profile-scoped traceability rule
 
 A profile-specific requirement family is additional to core TRQP conformance and MUST remain traceable to a profile specification, executable evidence, and any external semantic authority on which the profile relies. Repository-local tests can prove that TRQP preserves the identifier boundary; they cannot redefine the meaning of an externally governed OID or URI.
