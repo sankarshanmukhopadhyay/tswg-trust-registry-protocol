@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateCandidateExchange } = require('../development/verification-material/candidate-http-contract');
+const { validateCandidateExchange, serializeDevelopmentResponse } = require('../development/verification-material/candidate-http-contract');
 const base = {
   trqp_version: '3.0-candidate', proposition_type: 'authorization',
   entity_id: 'did:example:principal', authority_id: 'did:example:registry',
@@ -86,4 +86,37 @@ test('missing binding, type or evaluation timestamp is rejected', () => {
   assert.equal(ok(base, makeResponse(base, { evaluated_proposition: undefined })), false);
   assert.equal(ok({ ...base, proposition_type: undefined }, makeResponse(base)), false);
   assert.equal(ok(base, makeResponse(base, { evaluation_time: undefined })), false);
+});
+
+test('legacy development values map explicitly to the canonical HTTP contract', () => {
+  const legacy = {
+    decision:'authoritative-negative', reason:'revoked',
+    time_evaluated:'2026-12-25T00:00:00Z', evidence_state:'sufficient',
+    authorized:false, evidence:[]
+  };
+  const wire = serializeDevelopmentResponse(base, legacy);
+  assert.equal(wire.decision, 'negative');
+  assert.equal(wire.evaluation_time, legacy.time_evaluated);
+  assert.equal(Object.hasOwn(wire, 'time_evaluated'), false);
+  assert.equal(Object.hasOwn(wire, 'time_requested'), false);
+  assert.equal(ok(base, wire), true);
+});
+test('legacy response cannot infer recognition from an authorization flag', () => {
+  const recognition = { ...base, proposition_type:'recognition' };
+  const legacy = {
+    decision:'positive', reason:'established', time_evaluated:'2026-12-25T00:00:00Z',
+    evidence_state:'sufficient', authorized:true, evidence:[]
+  };
+  assert.throws(() => serializeDevelopmentResponse(recognition, legacy), /cross-type-authorization/);
+});
+test('development result with unknown reason or ambiguous time is not silently converted', () => {
+  const legacy = {
+    decision:'indeterminate', reason:'database-cache-miss', time_evaluated:'2026-12-25T00:00:00Z',
+    evidence_state:'unknown', evidence:[]
+  };
+  assert.throws(() => serializeDevelopmentResponse(base, legacy), /unsupported-reason/);
+  assert.throws(() => serializeDevelopmentResponse(base, { ...legacy, reason:'evidence-unknown',
+    time_requested:'2026-01-01T00:00:00Z' }), /unbound legacy requested time/);
+  assert.throws(() => serializeDevelopmentResponse(base, { ...legacy, reason:'evidence-unknown',
+    evaluation_time:'2026-12-25T00:00:00Z' }), /ambiguous development/);
 });
