@@ -92,4 +92,35 @@ function validateCandidateExchange(request, response, negotiation = {}) {
   return { valid: errors.length === 0, errors };
 }
 
-module.exports = { validateCandidateExchange };
+// Explicit boundary for the older development response model. This adapter is
+// not an alternative HTTP parser and does not infer proposition identity.
+function serializeDevelopmentResponse(request, legacy, negotiation = {}) {
+  if (!legacy || typeof legacy !== 'object' || Array.isArray(legacy)) throw new TypeError('invalid development response');
+  if (legacy.evaluation_time !== undefined || legacy.evaluated_proposition !== undefined) {
+    throw new TypeError('ambiguous development/wire representation');
+  }
+  const result = {
+    evaluated_proposition: request,
+    decision: legacy.decision === 'authoritative-negative' ? 'negative' : legacy.decision,
+    reason: legacy.reason,
+    evaluation_time: legacy.time_evaluated,
+    evidence_state: legacy.evidence_state,
+    evidence: legacy.evidence,
+    ...(Object.hasOwn(legacy, 'authorized') ? { authorized: legacy.authorized } : {}),
+    ...(Object.hasOwn(legacy, 'recognized') ? { recognized: legacy.recognized } : {}),
+    ...(request?.context?.effective_at !== undefined ? { effective_at: request.context.effective_at } : {}),
+    ...(request?.context?.evidence_as_of !== undefined ? { evidence_as_of: request.context.evidence_as_of } : {})
+  };
+  // Legacy time_requested is contextual and has no generally safe alias.
+  // A separate request must carry its correct temporal meaning.
+  if (legacy.time_requested !== undefined &&
+      legacy.time_requested !== request?.context?.time &&
+      legacy.time_requested !== request?.context?.effective_at) {
+    throw new TypeError('unbound legacy requested time');
+  }
+  const checked = validateCandidateExchange(request, result, negotiation);
+  if (!checked.valid) throw new TypeError('unmappable development response: ' + checked.errors.join(','));
+  return Object.freeze(result);
+}
+
+module.exports = { validateCandidateExchange, serializeDevelopmentResponse };
