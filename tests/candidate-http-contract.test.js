@@ -48,7 +48,9 @@ test('unknown reason cannot authorize without negotiated extension', () => {
   assert.equal(ok(base, makeResponse(base, { reason: 'database-cache-miss' })), false);
   assert.equal(ok(base, makeResponse(base, { reason: 'strict-audit:evidence-accepted' })), false);
   const req = { ...base, required_profiles: ['strict-audit'] };
-  assert.equal(ok(req, makeResponse(req, { reason: 'strict-audit:evidence-accepted' })), true);
+  assert.equal(ok(req, makeResponse(req, { reason: 'strict-audit:evidence-accepted' })), false);
+  assert.equal(validateCandidateExchange(req, makeResponse(req, { reason: 'strict-audit:evidence-accepted' }),
+    { verified_profiles: ['strict-audit'] }).valid, true);
 });
 test('insufficient evidence and contradictory decision boolean fail closed', () => {
   assert.equal(ok(base, makeResponse(base, { evidence_state: 'stale' })), false);
@@ -72,6 +74,14 @@ test('context.time is preserved and not silently reinterpreted as effective_at',
   assert.equal(ok(req, makeResponse(req)), true);
   assert.equal(ok(req, { ...makeResponse(req), effective_at: req.context.time }), false);
 });
+test('malformed critical declarations fail closed without throwing', () => {
+  for (const malformed of [42, {}, null, 'verification_material']) {
+    assert.equal(ok({ ...base, critical_context: malformed }, makeResponse(base)), false);
+  }
+  const req = { ...base, context: { effective_at:'2027-01-01T00:00:00Z', evidence_as_of:'2026-01-01T00:00:00Z' }, required_profiles: {} };
+  assert.equal(ok(req, makeResponse(req)), false);
+});
+
 test('missing binding, type or evaluation timestamp is rejected', () => {
   assert.equal(ok(base, makeResponse(base, { evaluated_proposition: undefined })), false);
   assert.equal(ok({ ...base, proposition_type: undefined }, makeResponse(base)), false);
