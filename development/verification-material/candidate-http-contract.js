@@ -24,7 +24,7 @@ function text(v) { return typeof v === 'string' && v.trim().length > 0; }
 function datetime(v) { return text(v) && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(v) && !Number.isNaN(Date.parse(v)); }
 function strings(v) { return Array.isArray(v) && v.every(text) && new Set(v).size === v.length; }
 
-function validateCandidateExchange(request, response) {
+function validateCandidateExchange(request, response, negotiation = {}) {
   const errors = [];
   if (!request || typeof request !== 'object' || Array.isArray(request)) return { valid: false, errors: ['request-not-object'] };
   if (!response || typeof response !== 'object' || Array.isArray(response)) return { valid: false, errors: ['response-not-object'] };
@@ -39,19 +39,19 @@ function validateCandidateExchange(request, response) {
   if (!context || typeof context !== 'object' || Array.isArray(context)) {
     errors.push('malformed-context');
   } else {
-    for (const key of request.critical_context || []) {
+    for (const key of Array.isArray(request.critical_context) ? request.critical_context : []) {
       if (!Object.hasOwn(context, key)) errors.push('missing-critical-context:' + key);
     }
     for (const field of ['time', 'effective_at', 'evidence_as_of']) {
       if (context[field] !== undefined && !datetime(context[field])) errors.push('invalid-context-time:' + field);
     }
     if (context.verification_material !== undefined && !text(context.verification_material)) errors.push('invalid-verification-material');
-    if (context.verification_material !== undefined && !(request.critical_context || []).includes('verification_material')) errors.push('material-not-critical');
+    if (context.verification_material !== undefined && !(Array.isArray(request.critical_context) && request.critical_context.includes('verification_material'))) errors.push('material-not-critical');
     const bitemporal = context.effective_at !== undefined || context.evidence_as_of !== undefined;
     if (bitemporal && (!datetime(context.effective_at) || !datetime(context.evidence_as_of) ||
-      !(request.critical_context || []).includes('effective_at') ||
-      !(request.critical_context || []).includes('evidence_as_of') ||
-      !(request.required_profiles || []).includes('bitemporal-history'))) errors.push('bitemporal-contract-not-negotiated');
+      !(Array.isArray(request.critical_context) && request.critical_context.includes('effective_at')) ||
+      !(Array.isArray(request.critical_context) && request.critical_context.includes('evidence_as_of')) ||
+      !(Array.isArray(request.required_profiles) && request.required_profiles.includes('bitemporal-history')))) errors.push('bitemporal-contract-not-negotiated');
   }
   if (!same(response.evaluated_proposition, request)) errors.push('proposition-binding-mismatch');
   if (!DECISIONS.has(response.decision)) errors.push('unsupported-decision');
@@ -63,7 +63,8 @@ function validateCandidateExchange(request, response) {
       // A namespaced reason is valid only under its explicitly required profile.
       const parts = response.reason.split(':');
       if (parts.length !== 2 || !text(parts[0]) || !/^[a-z][a-z0-9-]*$/.test(parts[1]) ||
-          !(request.required_profiles || []).includes(parts[0])) errors.push('unsupported-reason');
+          !(Array.isArray(request.required_profiles) && request.required_profiles.includes(parts[0])) ||
+          !(Array.isArray(negotiation.verified_profiles) && negotiation.verified_profiles.includes(parts[0]))) errors.push('unsupported-reason');
     }
   }
   if (request.proposition_type === 'authorization' && Object.hasOwn(response, 'recognized')) errors.push('cross-type-recognition');
