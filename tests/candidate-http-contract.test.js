@@ -88,6 +88,13 @@ test('missing binding, type or evaluation timestamp is rejected', () => {
   assert.equal(ok(base, makeResponse(base, { evaluation_time: undefined })), false);
 });
 
+test('canonical consumer rejects legacy time aliases even alongside a valid timestamp', () => {
+  for (const field of ['time_evaluated', 'time_requested']) {
+    const response = makeResponse(base, { [field]: '2026-12-25T00:00:00Z' });
+    assert.deepEqual(validateCandidateExchange(base, response).errors.includes('legacy-wire-time-alias'), true);
+  }
+});
+
 test('legacy development values map explicitly to the canonical HTTP contract', () => {
   const legacy = {
     decision:'authoritative-negative', reason:'revoked',
