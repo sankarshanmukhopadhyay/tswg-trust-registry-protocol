@@ -20,6 +20,7 @@ Evaluates one exact proposition.
 
 | Parameter | Type | Required | Meaning | Constraints / governance |
 |---|---|---:|---|---|
+| `proposition_type` | enum | yes | Exact question being asked: `authorization` or direct `recognition`. | A positive answer to one kind is never a positive answer to the other. This is a breaking candidate-v3 request obligation; legacy candidate requests must explicitly migrate. |
 | `trqp_version` | string | yes | Processing contract requested by the client. | Candidate value is `3.0-candidate`. Acceptance does not by itself prove semantic support; negotiation obligations still apply. |
 | `entity_id` | string | yes | Semantic principal/entity whose registry proposition is being evaluated. | MUST NOT be inferred to mean endpoint identity, runtime agent identity, controller, or verification material unless the applicable proposition explicitly makes them identical. |
 | `authority_id` | string | yes | Authority/registry scope against which the proposition is evaluated. | Routing/discovery metadata MUST NOT substitute for authority identity. |
@@ -37,6 +38,7 @@ Evaluates one exact proposition.
 ```json
 {
   "trqp_version": "3.0-candidate",
+  "proposition_type": "authorization",
   "entity_id": "did:example:agent-a",
   "authority_id": "did:example:registry",
   "action": "purchase",
@@ -60,6 +62,7 @@ A semantic response communicates the outcome of evaluating the proposition. Clie
 
 | Parameter | Type | Meaning | Governance |
 |---|---|---|---|
+| `evaluated_proposition` | object | Complete request as evaluated by the processor. | Required. A consumer MUST compare all fields with its original request before acting; this is not a claim of publisher authenticity. Access to the response must respect the request's confidentiality. |
 | `decision` | enum | `positive`, `negative`, `indeterminate`, or `not-applicable`. | These values are semantically distinct and MUST NOT be collapsed into a boolean. |
 | `reason` | string | Machine-actionable reason for the decision. | Clients SHOULD branch on stable machine-readable reasons, not human text. |
 | `authorized` | boolean/null | Authorization result where the evaluated proposition includes authorization. | MUST NOT replace `decision`; absence/false does not by itself explain evidence sufficiency. |
@@ -72,15 +75,40 @@ A semantic response communicates the outcome of evaluating the proposition. Clie
 
 ```json
 {
+  "evaluated_proposition": {
+    "trqp_version": "3.0-candidate",
+    "proposition_type": "authorization",
+    "entity_id": "did:example:agent-a",
+    "authority_id": "did:example:registry",
+    "action": "purchase",
+    "resource": "urn:merchant:item:123",
+    "critical_context": ["principal_id", "delegation_evidence"],
+    "context": {
+      "principal_id": "did:example:consumer",
+      "delegation_evidence": "urn:evidence:delegation:1"
+    },
+    "required_profiles": ["candidate-delegated-authority"]
+  },
   "decision": "positive",
   "reason": "evidence-supports-proposition",
   "authorized": true,
-  "recognized": false,
   "evaluation_time": "2026-09-14T00:00:00Z",
   "evidence_state": "sufficient",
   "evidence": [{"source_id":"urn:registry:evidence:42","authoritative":true,"complete_for_scope":true,"effective_from":"2026-09-01T00:00:00Z"}]
 }
 ```
+
+### R03–R07 candidate HTTP contract rules
+
+These downstream HTTP decisions do not change approved v2 or establish upstream-adopted member spelling.
+
+- **R03:** The HTTP wire values are `positive`, `negative`, `indeterminate`, and `not-applicable`, with `evaluation_time` for processing time. The older development reference model uses `authoritative-negative`/`time_evaluated`; it is **not** an alternative HTTP wire contract. Producers MUST migrate explicitly rather than accepting both representations as equivalent wire input.
+- **R04:** Core reasons are governed by decision class. Profile-specific reasons use `<required-profile>:<reason-code>`, and the named profile MUST be present in the negotiated `required_profiles`. Unknown unnegotiated reasons are not a basis for a positive relying decision. A reason does not create semantic authority.
+- **R05:** `proposition_type` is mandatory. `authorization` results use `authorized`; direct `recognition` uses `recognized`. Cross-type booleans are not evidence of the other proposition and MUST be rejected by relying consumers. The candidate does not introduce transitive recognition.
+- **R06:** `evaluated_proposition` is mandatory in the HTTP response and must reproduce the **exact request actually evaluated**. The relying consumer MUST compare it against the original request, including authority, subject, action, resource, context, critical members, required profiles and proposition type, before relying on the result. This intentionally uses structured comparison rather than an unspecified canonical digest. The recipient already has this request, but intermediaries, logs and caches MUST protect it; privacy-preserving alternative references require a separately specified, negotiated and auditable binding mechanism.
+- **R07:** `evaluation_time` records the processor's determination time. `context.time` remains contextual input, not an alias for `evaluation_time`. Under `bitemporal-history`, `context.effective_at` is historical subject time and `context.evidence_as_of` is the independent authoritative recording cutoff. Both MUST remain critical and negotiated, and returned `effective_at`/`evidence_as_of` values MUST match the corresponding request coordinates.
+
+A consumer-side reference validator for the candidate HTTP exchange is available at `development/verification-material/candidate-http-contract.js`, with substitution, cross-type, evidence and temporal negative cases in `tests/candidate-http-contract.test.js`. This validator is a **bounded reference**, not an adopted conformance certification; schema parity and independent interoperability still require verification.
 
 ## 4. Decision semantics
 
