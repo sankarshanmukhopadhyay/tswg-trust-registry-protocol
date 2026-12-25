@@ -9,6 +9,37 @@ test('conflicting authoritative historical assertions are indeterminate', () => 
 test('non-authoritative historical evidence cannot establish past validity', () => { const result = evaluateHistoricalMaterial(materialId, [assertion({ authoritative: false })], '2026-06-01T00:00:00Z'); assert.equal(result.decision, HISTORICAL_DECISIONS.INDETERMINATE); assert.equal(result.reason, HISTORICAL_REASONS.NON_AUTHORITATIVE); });
 test('incomplete historical evidence cannot establish past validity', () => { const result = evaluateHistoricalMaterial(materialId, [assertion({ complete_for_scope: false })], '2026-06-01T00:00:00Z'); assert.equal(result.decision, HISTORICAL_DECISIONS.INDETERMINATE); assert.equal(result.reason, HISTORICAL_REASONS.INCOMPLETE); });
 test('rotation establishes different states at different historical times', () => { const before = assertion({ effective_until: '2026-04-01T00:00:00Z' }); const after = assertion({ state: HISTORICAL_STATES.SUPERSEDED, effective_from: '2026-04-01T00:00:00Z', effective_until: undefined, evidence_digest: 'sha256:c1-superseded' }); assert.equal(evaluateHistoricalMaterial(materialId, [before, after], '2026-03-15T00:00:00Z').historical_state, HISTORICAL_STATES.VALID); assert.equal(evaluateHistoricalMaterial(materialId, [before, after], '2026-04-15T00:00:00Z').historical_state, HISTORICAL_STATES.SUPERSEDED); });
+test('sufficient historical not-applicable evidence retains a distinct semantic decision', () => {
+  const input = assertion({ state: HISTORICAL_STATES.NOT_APPLICABLE, recorded_at: '2026-01-10T00:00:00Z' });
+  const result = evaluateHistoricalMaterial(materialId, [input], '2026-06-01T00:00:00Z', '2026-06-01T00:00:00Z');
+  assert.equal(result.decision, HISTORICAL_DECISIONS.NOT_APPLICABLE);
+  assert.equal(result.reason, HISTORICAL_REASONS.STATE_NOT_APPLICABLE);
+  assert.equal(result.historical_state, HISTORICAL_STATES.NOT_APPLICABLE);
+  assert.notEqual(result.decision, HISTORICAL_DECISIONS.AUTHORITATIVE_NEGATIVE);
+});
+
+test('insufficient historical not-applicable evidence cannot establish applicability judgment', () => {
+  for (const overrides of [{ authoritative: false }, { complete_for_scope: false }]) {
+    const result = evaluateHistoricalMaterial(materialId, [assertion({
+      state: HISTORICAL_STATES.NOT_APPLICABLE, recorded_at: '2026-01-10T00:00:00Z', ...overrides
+    })], '2026-06-01T00:00:00Z', '2026-06-01T00:00:00Z');
+    assert.equal(result.decision, HISTORICAL_DECISIONS.INDETERMINATE);
+  }
+});
+
+test('historical not-applicable conflict and future-recorded assertion fail closed', () => {
+  const inapplicable = assertion({ state: HISTORICAL_STATES.NOT_APPLICABLE, source_id: 'urn:history:na', recorded_at: '2026-01-10T00:00:00Z' });
+  const valid = assertion({ source_id: 'urn:history:valid', recorded_at: '2026-01-10T00:00:00Z' });
+  const conflict = evaluateHistoricalMaterial(materialId, [inapplicable, valid], '2026-06-01T00:00:00Z', '2026-06-01T00:00:00Z');
+  assert.equal(conflict.decision, HISTORICAL_DECISIONS.INDETERMINATE);
+  assert.equal(conflict.reason, HISTORICAL_REASONS.CONFLICTING_EVIDENCE);
+  const notYetRecorded = evaluateHistoricalMaterial(materialId, [assertion({
+    state: HISTORICAL_STATES.NOT_APPLICABLE, recorded_at: '2026-07-01T00:00:00Z'
+  })], '2026-06-01T00:00:00Z', '2026-06-01T00:00:00Z');
+  assert.equal(notYetRecorded.decision, HISTORICAL_DECISIONS.INDETERMINATE);
+  assert.equal(notYetRecorded.reason, HISTORICAL_REASONS.NO_COVERING_EVIDENCE);
+});
+
 test('historical material result does not itself assert principal authorization or recognition', () => { const result = evaluateHistoricalMaterial(materialId, [assertion()], '2026-06-01T00:00:00Z'); assert.equal(Object.hasOwn(result, 'authorized'), false); assert.equal(Object.hasOwn(result, 'recognized'), false); });
 
 const original = assertion({source_id:'urn:record:old', recorded_at:'2026-01-10T00:00:00Z', effective_until:undefined});
