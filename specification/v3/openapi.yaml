@@ -59,12 +59,16 @@ components:
     QualifiedRequest:
       type: object
       additionalProperties: false
-      required: [trqp_version, entity_id, authority_id, action, resource]
+      required: [trqp_version, proposition_type, entity_id, authority_id, action, resource]
       properties:
         trqp_version:
           type: string
           const: 3.0-candidate
           description: Requested downstream candidate processing contract.
+        proposition_type:
+          type: string
+          enum: [authorization, recognition]
+          description: Type of exact proposition; positive authorization does not imply recognition or vice versa.
         entity_id:
           type: string
           minLength: 1
@@ -154,14 +158,19 @@ components:
                 contains: { const: bitemporal-history }
     SemanticResponse:
       type: object
-      required: [decision, reason, evaluation_time, evidence_state]
+      description: Candidate semantic results are bound to the exact request and interpreted under its proposition type.
+      required: [evaluated_proposition, decision, reason, evaluation_time, evidence_state]
       properties:
+        evaluated_proposition:
+          $ref: '#/components/schemas/QualifiedRequest'
+          description: Exact evaluated request; relying party MUST compare all fields with the original request before accepting the result.
         decision:
           type: string
           enum: [positive, negative, indeterminate, not-applicable]
         reason:
           type: string
           minLength: 1
+          description: Governed core reason, or a profile-namespaced reason only under an explicitly required negotiated profile. Unknown decision-critical reasons fail closed.
         authorized:
           type: [boolean, 'null']
         recognized:
@@ -173,6 +182,7 @@ components:
         effective_at:
           type: string
           format: date-time
+          description: Historical subject-time coordinate, only when requested in evaluated_proposition.context.
         evidence_as_of:
           type: string
           format: date-time
