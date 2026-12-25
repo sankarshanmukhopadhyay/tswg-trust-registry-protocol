@@ -58,6 +58,39 @@ def validate(source):
                 check(value)
 
     check(document)
+    # A well-formed OpenAPI document can still weaken mandatory candidate
+    # processing and decision semantics. Guard the public HTTP consumer path,
+    # not only YAML parsing and reference resolution.
+    post = document.get("paths", {}).get("/trqp/v3/query", {}).get("post", {})
+    responses = post.get("responses", {})
+    expected_responses = {
+        "200": "SemanticResponse",
+        "400": "Problem",
+        "406": "Problem",
+        "409": "Problem",
+        "422": "Problem",
+        "503": "Problem",
+    }
+    for status, name in expected_responses.items():
+        media_type = "application/json" if status == "200" else "application/problem+json"
+        actual = responses.get(status, {}).get("content", {}).get(media_type, {}).get("schema", {}).get("$ref")
+        if actual != f"#/components/schemas/{name}":
+            raise ValueError(f"HTTP {status} must use the {name} contract")
+
+    request = schemas["QualifiedRequest"]
+    if request.get("additionalProperties") is not False:
+        raise ValueError("qualified request must reject undeclared top-level members")
+    if not {"trqp_version", "entity_id", "authority_id", "action", "resource"} <= set(request.get("required", [])):
+        raise ValueError("qualified request lost mandatory proposition fields")
+    if request.get("properties", {}).get("trqp_version", {}).get("const") != "3.0-candidate":
+        raise ValueError("candidate request version is not fixed")
+
+    response = schemas["SemanticResponse"]
+    if not {"decision", "reason", "evaluation_time", "evidence_state"} <= set(response.get("required", [])):
+        raise ValueError("semantic response lost mandatory decision or evidence fields")
+    decisions = response.get("properties", {}).get("decision", {}).get("enum", [])
+    if not isinstance(decisions, list) or set(decisions) != {"positive", "negative", "indeterminate", "not-applicable"} or len(decisions) != 4:
+        raise ValueError("semantic decision classes differ from the public candidate contract")
     return document
 
 
@@ -92,6 +125,65 @@ class ContractTests(unittest.TestCase):
         broken = source.replace("#/components/schemas/Problem", "#/components/schemas/MissingProblem", 1)
         self.assertNotEqual(source, broken)
         with self.assertRaisesRegex(ValueError, "unresolved schema reference"):
+            validate(broken)
+
+
+    def test_removing_semantic_decision_requirement_fails(self):
+        source = CONTRACT.read_text(encoding="utf-8")
+        broken = source.replace(
+            "required: [decision, reason, evaluation_time, evidence_state]",
+            "required: [reason, evaluation_time, evidence_state]", 1
+        )
+        self.assertNotEqual(source, broken)
+        with self.assertRaisesRegex(ValueError, "semantic response lost mandatory"):
+            validate(broken)
+
+    def test_weakening_semantic_decision_vocabulary_fails(self):
+        source = CONTRACT.read_text(encoding="utf-8")
+        broken = source.replace(
+            "enum: [positive, negative, indeterminate, not-applicable]",
+            "enum: [positive, negative, indeterminate]", 1
+        )
+        self.assertNotEqual(source, broken)
+        with self.assertRaisesRegex(ValueError, "semantic decision classes"):
+            validate(broken)
+
+    def test_transport_success_cannot_use_processing_problem_schema(self):
+        source = CONTRACT.read_text(encoding="utf-8")
+        broken = source.replace(
+            "description: Semantic evaluation completed; inspect decision.\n"
+            "          content:\n            application/json:\n              schema:\n"
+            "                $ref: '#/components/schemas/SemanticResponse'",
+            "description: Semantic evaluation completed; inspect decision.\n"
+            "          content:\n            application/json:\n              schema:\n"
+            "                $ref: '#/components/schemas/Problem'", 1
+        )
+        self.assertNotEqual(source, broken)
+        with self.assertRaisesRegex(ValueError, "HTTP 200 must use"):
+            validate(broken)
+
+    def test_processing_failure_cannot_use_semantic_response_schema(self):
+        source = CONTRACT.read_text(encoding="utf-8")
+        broken = source.replace(
+            "description: Required authoritative service/evidence is unavailable; not a semantic negative.\n"
+            "          content:\n            application/problem+json:\n              schema:\n"
+            "                $ref: '#/components/schemas/Problem'",
+            "description: Required authoritative service/evidence is unavailable; not a semantic negative.\n"
+            "          content:\n            application/problem+json:\n              schema:\n"
+            "                $ref: '#/components/schemas/SemanticResponse'", 1
+        )
+        self.assertNotEqual(source, broken)
+        with self.assertRaisesRegex(ValueError, "HTTP 503 must use"):
+            validate(broken)
+
+    def test_removing_mandatory_proposition_identity_fails(self):
+        source = CONTRACT.read_text(encoding="utf-8")
+        broken = source.replace(
+            "required: [trqp_version, entity_id, authority_id, action, resource]",
+            "required: [trqp_version, entity_id, action, resource]", 1
+        )
+        self.assertNotEqual(source, broken)
+        with self.assertRaisesRegex(ValueError, "lost mandatory proposition fields"):
             validate(broken)
 
 
