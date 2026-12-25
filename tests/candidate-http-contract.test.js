@@ -1,0 +1,122 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { validateCandidateExchange, serializeDevelopmentResponse } = require('../development/verification-material/candidate-http-contract');
+const base = {
+  trqp_version: '3.0-candidate', proposition_type: 'authorization',
+  entity_id: 'did:example:principal', authority_id: 'did:example:registry',
+  action: 'issue', resource: 'credential:driver-license',
+  context: { verification_material: 'urn:key:one' },
+  critical_context: ['verification_material'], required_profiles: []
+};
+const makeResponse = (request = base, overrides = {}) => ({
+  evaluated_proposition: request, decision: 'positive', reason: 'established',
+  evaluation_time: '2026-12-25T00:00:00Z', authorized: true,
+  evidence_state: 'sufficient', evidence: [], ...overrides
+});
+function ok(req = base, response = makeResponse(req)) {
+  return validateCandidateExchange(req, response).valid;
+}
+test('typed exact authorization with sufficient evidence is accepted', () => assert.equal(ok(), true));
+test('canonical object-key ordering does not invalidate an exact bound proposition', () => {
+  const reversed = Object.fromEntries(Object.entries(base).reverse());
+  assert.equal(ok(base, makeResponse(base, { evaluated_proposition: reversed })), true);
+});
+test('recognition is a different proposition and cannot inherit authorization', () => {
+  const recognition = { ...base, proposition_type: 'recognition' };
+  assert.equal(ok(recognition, makeResponse(recognition)), false);
+  assert.equal(ok(recognition, makeResponse(recognition, { authorized: undefined, recognized: true })), false);
+  const { authorized, ...withoutAuthorization } = makeResponse(recognition);
+  assert.equal(ok(recognition, { ...withoutAuthorization, recognized: true }), true);
+});
+test('cross-type boolean cannot turn a nonpositive response into recognition', () => {
+  const recognition = { ...base, proposition_type: 'recognition' };
+  const { authorized, ...response } = makeResponse(recognition, { decision: 'indeterminate', reason: 'evidence-incomplete', evidence_state: 'incomplete' });
+  assert.equal(ok(recognition, { ...response, recognized: true }), false);
+});
+test('principal, authority, action, resource and material substitutions are rejected', () => {
+  for (const change of [
+    { entity_id: 'did:example:other' }, { authority_id: 'did:example:other' },
+    { action: 'revoke' }, { resource: 'credential:other' },
+    { context: { verification_material: 'urn:key:two' } }
+  ]) assert.equal(ok({ ...base, ...change }, makeResponse(base)), false);
+});
+test('critical context and profile substitution are rejected', () => {
+  assert.equal(ok({ ...base, context: { ...base.context, amount: 5000 }, critical_context: ['verification_material','amount'] }, makeResponse(base)), false);
+  assert.equal(ok({ ...base, required_profiles: ['strict-audit'] }, makeResponse(base)), false);
+});
+test('unknown reason cannot authorize without negotiated extension', () => {
+  assert.equal(ok(base, makeResponse(base, { reason: 'database-cache-miss' })), false);
+  assert.equal(ok(base, makeResponse(base, { reason: 'strict-audit:evidence-accepted' })), false);
+  const req = { ...base, required_profiles: ['strict-audit'] };
+  assert.equal(ok(req, makeResponse(req, { reason: 'strict-audit:evidence-accepted' })), false);
+  assert.equal(validateCandidateExchange(req, makeResponse(req, { reason: 'strict-audit:evidence-accepted' }),
+    { verified_profiles: ['strict-audit'] }).valid, true);
+});
+test('insufficient evidence and contradictory decision boolean fail closed', () => {
+  assert.equal(ok(base, makeResponse(base, { evidence_state: 'stale' })), false);
+  assert.equal(ok(base, makeResponse(base, { decision: 'negative', authorized: true, reason: 'revoked' })), false);
+  assert.equal(ok(base, makeResponse(base, { decision: 'indeterminate', authorized: true, reason: 'source-unavailable', evidence_state: 'unavailable' })), false);
+  assert.equal(ok(base, makeResponse(base, { decision: 'positive', reason: 'evidence-stale', evidence_state: 'stale' })), false);
+});
+test('bitemporal evidence cutoff remains independent from effective time', () => {
+  const req = { ...base, context: { effective_at: '2027-03-01T00:00:00Z', evidence_as_of: '2026-12-01T00:00:00Z' },
+    critical_context: ['effective_at','evidence_as_of'], required_profiles: ['bitemporal-history'] };
+  const result = makeResponse(req, { effective_at: req.context.effective_at, evidence_as_of: req.context.evidence_as_of, authorized: false, decision:'negative', reason:'revoked' });
+  assert.equal(ok(req, result), true);
+  assert.equal(ok(req, { ...result, evidence_as_of: '2027-04-01T00:00:00Z' }), false);
+  assert.equal(ok(req, { ...result, effective_at: '2026-01-01T00:00:00Z' }), false);
+  assert.equal(ok({ ...req, required_profiles: [] }, makeResponse(req)), false);
+  assert.equal(ok({ ...req, critical_context: [] }, makeResponse(req)), false);
+  assert.equal(ok({ ...req, context: { effective_at: req.context.effective_at } }, makeResponse(req)), false);
+});
+test('context.time is preserved and not silently reinterpreted as effective_at', () => {
+  const req = { ...base, context: { time: '2026-01-01T00:00:00Z' }, critical_context:['time'] };
+  assert.equal(ok(req, makeResponse(req)), true);
+  assert.equal(ok(req, { ...makeResponse(req), effective_at: req.context.time }), false);
+});
+test('malformed critical declarations fail closed without throwing', () => {
+  for (const malformed of [42, {}, null, 'verification_material']) {
+    assert.equal(ok({ ...base, critical_context: malformed }, makeResponse(base)), false);
+  }
+  const req = { ...base, context: { effective_at:'2027-01-01T00:00:00Z', evidence_as_of:'2026-01-01T00:00:00Z' }, required_profiles: {} };
+  assert.equal(ok(req, makeResponse(req)), false);
+});
+
+test('missing binding, type or evaluation timestamp is rejected', () => {
+  assert.equal(ok(base, makeResponse(base, { evaluated_proposition: undefined })), false);
+  assert.equal(ok({ ...base, proposition_type: undefined }, makeResponse(base)), false);
+  assert.equal(ok(base, makeResponse(base, { evaluation_time: undefined })), false);
+});
+
+test('legacy development values map explicitly to the canonical HTTP contract', () => {
+  const legacy = {
+    decision:'authoritative-negative', reason:'revoked',
+    time_evaluated:'2026-12-25T00:00:00Z', evidence_state:'sufficient',
+    authorized:false, evidence:[]
+  };
+  const wire = serializeDevelopmentResponse(base, legacy);
+  assert.equal(wire.decision, 'negative');
+  assert.equal(wire.evaluation_time, legacy.time_evaluated);
+  assert.equal(Object.hasOwn(wire, 'time_evaluated'), false);
+  assert.equal(Object.hasOwn(wire, 'time_requested'), false);
+  assert.equal(ok(base, wire), true);
+});
+test('legacy response cannot infer recognition from an authorization flag', () => {
+  const recognition = { ...base, proposition_type:'recognition' };
+  const legacy = {
+    decision:'positive', reason:'established', time_evaluated:'2026-12-25T00:00:00Z',
+    evidence_state:'sufficient', authorized:true, evidence:[]
+  };
+  assert.throws(() => serializeDevelopmentResponse(recognition, legacy), /cross-type-authorization/);
+});
+test('development result with unknown reason or ambiguous time is not silently converted', () => {
+  const legacy = {
+    decision:'indeterminate', reason:'database-cache-miss', time_evaluated:'2026-12-25T00:00:00Z',
+    evidence_state:'unknown', evidence:[]
+  };
+  assert.throws(() => serializeDevelopmentResponse(base, legacy), /unsupported-reason/);
+  assert.throws(() => serializeDevelopmentResponse(base, { ...legacy, reason:'evidence-unknown',
+    time_requested:'2026-01-01T00:00:00Z' }), /unbound legacy requested time/);
+  assert.throws(() => serializeDevelopmentResponse(base, { ...legacy, reason:'evidence-unknown',
+    evaluation_time:'2026-12-25T00:00:00Z' }), /ambiguous development/);
+});

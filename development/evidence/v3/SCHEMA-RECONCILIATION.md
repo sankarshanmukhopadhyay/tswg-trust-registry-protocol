@@ -42,6 +42,14 @@ A proposal-grade v3 response contract must be capable of representing without se
 - evidence references/provenance/authority/completeness sufficient for the applicable contract;
 - processing failure separately from authoritative semantic negative.
 
+## R03–R07 candidate HTTP boundary (December 2026 proposal)
+
+The `specification/v3/openapi.yaml` and `specification/v3/API.md` pair is the **downstream candidate HTTP wire contract**. It requires explicit `proposition_type`, exact `evaluated_proposition` response binding, four public decision strings and `evaluation_time`.
+
+The earlier `development/verification-material/schemas/response.schema.json` and `development/verification-material/conformance.js` are **development evidence-aware reference models**, not an alternative HTTP binding. Their `authoritative-negative` and `time_evaluated` strings are non-wire values. The checked `serializeDevelopmentResponse` adapter and `validateCandidateExchange` consumer are designed to make a mapping explicit and fail closed when it is unsafe. The legacy model is preserved so existing internal examples/tests do not silently change meaning.
+
+**Unresolved acceptance boundary:** this division avoids a false wire-equivalence claim but does **not yet prove** every producer serializes correctly, that historical query terms are interoperable, or that standalone JSON Schemas describe the new HTTP fields. The candidate HTTP OpenAPI schema and consumer-bound reference tests are the implementation evidence; external interoperability, schema packaging, and independent approval still apply. Do not set `schema_reconciled: true` solely from the current CI. The YAML record below reflects earlier RC assumptions and is historical; it is **not** a current R03–R07 acceptance result.
+
 ## Prohibited reconciliation shortcuts
 
 Schema compatibility MUST NOT be achieved by:

@@ -45,3 +45,18 @@ A product should claim only the processing level it has demonstrated. `v2 compat
 ## Bitemporal history
 
 The optional `bitemporal-history` profile requires both `effective_at` and `evidence_as_of` as decision-critical request context. A single-time historical response must not be relabelled an as-known-at result. Historical evidence needs authoritative recording-time provenance and sufficient retained coverage; unsupported profile negotiation must fail closed.
+
+
+## R03–R07 downstream candidate HTTP migration
+
+This is an explicit **breaking change in the downstream candidate HTTP binding**, not a change to approved v2 or a declaration of upstream adoption.
+
+1. Set `proposition_type` to `authorization` or direct `recognition` for every candidate HTTP request. A prior candidate request without a type MUST be upgraded explicitly; the processor MUST NOT infer its type solely from a possible `authorized` or `recognized` field.
+2. Require `evaluated_proposition` in each candidate semantic HTTP response. The relying consumer MUST compare the entire returned request with the exact request it issued before interpreting `decision`. A response for another principal, authority, action, resource, context, profile, type, or time is not reusable.
+3. Preserve public HTTP decision spellings `positive`, `negative`, `indeterminate`, and `not-applicable`; `negative` requires sufficient authoritative evidence. Development-model `authoritative-negative` is a legacy internal value requiring an explicit serializer; it is not an alternative accepted HTTP value.
+4. Use HTTP `evaluation_time` for the determination time. The development `time_evaluated` field must be mapped explicitly; development `time_requested` does not automatically mean `effective_at`. Preserve `context.time` as context and never silently reinterpret it.
+5. Profile extension reasons use `required-profile:reason-code` only under that required negotiated profile. Unrecognized decision-critical reason semantics are non-authoritative for a relying decision.
+6. For bitemporal requests, retain `context.effective_at` and `context.evidence_as_of` as independent critical coordinates. Return matching coordinates; never infer historical knowledge from the processing timestamp.
+7. Review confidentiality of `evaluated_proposition`, since it repeats request context. The reference candidate uses a complete echo for independently checkable binding; intermediaries and logs MUST protect the same sensitive context as the request. Privacy-preserving reference/digest alternatives require future negotiated binding semantics, including canonicalization, access and audit rules.
+
+**Compatibility and evidence:** The development `response.schema.json` remains a legacy reference-model contract and may accept values that the public candidate HTTP contract rejects. The two are **not equivalent**. The reference-only `serializeDevelopmentResponse(request, legacy)` function in `development/verification-material/candidate-http-contract.js` provides a checked one-way mapping (`authoritative-negative`→`negative`, `time_evaluated`→`evaluation_time`), rejects unbound `time_requested` and cross-type booleans, and validates the resulting HTTP exchange before returning it. It does not endorse accepting legacy strings on the wire. The candidate HTTP exchange validator demonstrates bounded reliance-safe comparisons, but does not establish that every producer, serializer, or external consumer has been migrated. Full conformance requires producing public HTTP responses from the actual evaluator, running schema parity tests and independently assessing interoperability. Until that evidence exists, do not claim R03–R07 closed.

@@ -216,7 +216,7 @@ Applications SHOULD branch on the semantic decision first and reason second. A b
 
 A candidate request contract **MUST** be capable of representing, without semantic loss:
 
-1. candidate version/processing contract;
+1. candidate version/processing contract and explicit proposition type (for the downstream HTTP candidate, `authorization` versus direct `recognition`);
 2. semantic principal/entity;
 3. authority scope;
 4. action and resource where applicable;
@@ -260,6 +260,14 @@ A candidate response contract **MUST** be capable of representing, without seman
 - evidence state;
 - relevant evidence/provenance/authority/completeness information where disclosure is permitted; and
 - processing/profile/version information required to interpret the result.
+
+A candidate HTTP realization that claims support for `authorization` and direct `recognition` MUST identify which proposition type was evaluated. A determination of one type MUST NOT be reused as the other. The downstream HTTP candidate requires a complete `evaluated_proposition` echo so the originating relying party can compare the exact request, including critical context and processing profiles, before relying on the result. This does not establish source authenticity or authority and MUST NOT be disclosed to unrelated recipients. A different privacy-preserving binding mechanism requires an explicit specification and interoperability evidence; an ungoverned opaque digest is insufficient. [`TRQP3-PROP-001`, `TRQP3-RESP-001`, `TRQP3-REC-001`]
+
+The downstream HTTP serialization uses `negative` (meaning authoritative negative under sufficient evidence) and `evaluation_time`. Legacy development/reference model values `authoritative-negative` and `time_evaluated` are not additional HTTP wire spellings. A protocol adapter must map them explicitly; silent alias acceptance is not conformant.
+
+A machine-readable reason MUST preserve the distinction between semantic decisions and evidence/processing failures. The downstream HTTP candidate governs core reasons by decision class; an extension reason is namespaced to a required negotiated processing profile and MUST NOT broaden a decision or supply authority by implication. Unknown decision-critical reason semantics cannot authorize a relying action.
+
+The response's `evaluation_time` is the processor's determination time. Any `context.time` in the request remains a contextual input. Where the `bitemporal-history` profile is used, the response's `effective_at` and `evidence_as_of` MUST match their respective request coordinates and MUST remain independent; no later-recorded evidence may be projected into an earlier as-known-at cutoff.
 
 A relying party **MUST** evaluate the semantic decision class and **MUST NOT** equate transport-level success with a positive decision. [`TRQP3-RESP-001`]
 
