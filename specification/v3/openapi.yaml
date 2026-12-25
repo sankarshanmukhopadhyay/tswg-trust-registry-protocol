@@ -159,6 +159,10 @@ components:
     SemanticResponse:
       type: object
       description: Candidate semantic results are bound to the exact request and interpreted under its proposition type.
+      not:
+        anyOf:
+          - required: [time_evaluated]
+          - required: [time_requested]
       required: [evaluated_proposition, decision, reason, evaluation_time, evidence_state]
       properties:
         evaluated_proposition:

@@ -28,6 +28,9 @@ function validateCandidateExchange(request, response, negotiation = {}) {
   const errors = [];
   if (!request || typeof request !== 'object' || Array.isArray(request)) return { valid: false, errors: ['request-not-object'] };
   if (!response || typeof response !== 'object' || Array.isArray(response)) return { valid: false, errors: ['response-not-object'] };
+  // A second timestamp vocabulary on the wire makes the determination time
+  // ambiguous even when the canonical field is also present.
+  if (Object.hasOwn(response, 'time_evaluated') || Object.hasOwn(response, 'time_requested')) errors.push('legacy-wire-time-alias');
   if (request.trqp_version !== '3.0-candidate') errors.push('unsupported-contract');
   if (!TYPES.has(request.proposition_type)) errors.push('missing-or-unsupported-proposition-type');
   for (const field of ['entity_id', 'authority_id', 'action', 'resource']) {

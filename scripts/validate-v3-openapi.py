@@ -88,6 +88,9 @@ def validate(source):
     if request.get("properties", {}).get("proposition_type", {}).get("enum") != ["authorization", "recognition"]:
         raise ValueError("proposition type must distinguish authorization and recognition")
     response = schemas["SemanticResponse"]
+    prohibited = response.get("not", {}).get("anyOf", [])
+    if not all({"required": [field]} in prohibited for field in ("time_evaluated", "time_requested")):
+        raise ValueError("semantic response permits legacy wire time aliases")
     if response.get("properties", {}).get("evaluated_proposition", {}).get("$ref") != "#/components/schemas/QualifiedRequest":
         raise ValueError("semantic response is not bound to the qualified request")
     if not {"evaluated_proposition", "decision", "reason", "evaluation_time", "evidence_state"} <= set(response.get("required", [])):
@@ -101,6 +104,13 @@ def validate(source):
 class ContractTests(unittest.TestCase):
     def test_current_contract_parses_and_resolves(self):
         validate(CONTRACT.read_text(encoding="utf-8"))
+
+    def test_legacy_time_alias_mutation_fails(self):
+        source = CONTRACT.read_text(encoding="utf-8")
+        broken = source.replace("          - required: [time_evaluated]\n", "", 1)
+        self.assertNotEqual(source, broken)
+        with self.assertRaisesRegex(ValueError, "legacy wire time aliases"):
+            validate(broken)
 
     def test_unterminated_yaml_quote_fails(self):
         source = CONTRACT.read_text(encoding="utf-8")
