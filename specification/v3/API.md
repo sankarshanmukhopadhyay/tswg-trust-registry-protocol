@@ -110,6 +110,19 @@ These downstream HTTP decisions do not change approved v2 or establish upstream-
 
 A consumer-side reference validator for the candidate HTTP exchange is available at `development/verification-material/candidate-http-contract.js`, with substitution, cross-type, evidence and temporal negative cases in `tests/candidate-http-contract.test.js`. This validator is a **bounded reference**, not an adopted conformance certification; schema parity and independent interoperability still require verification.
 
+### Candidate core reason-code registry for the HTTP reference consumer
+
+Reason values below are checked by the bounded candidate HTTP consumer. Other reason vocabulary in the older evidence-aware development model is **not** automatically accepted on the HTTP wire.
+
+| Semantic decision | Core reason codes |
+| --- | --- |
+| `positive` | `established`, `evidence-supports-proposition` |
+| `negative` | `not-listed`, `revoked`, `expired`, `superseded`, `wrong-purpose`, `wrong-resource`, `material-mismatch` |
+| `indeterminate` | `source-unavailable`, `source-non-authoritative`, `evidence-incomplete`, `evidence-stale`, `evidence-conflicting`, `evidence-unknown`, `historical-evidence-incomplete`, `unsupported-critical-context`, `required-profile-unsupported`, `profile-contract-unsatisfied` |
+| `not-applicable` | `outside-scope` |
+
+A profile-specific reason must be namespaced to a **verified negotiated** required profile. Consumers MUST NOT treat an unrecognized, unauthenticated or unnegotiated reason as evidence supporting authority. A namespaced reason cannot redefine the core meaning of a decision. The reference checker validates the relationship to the caller's supplied verified-negotiation context; it cannot itself authenticate a remote capability declaration.
+
 ## 4. Decision semantics
 
 | Decision | Meaning | Typical condition |
