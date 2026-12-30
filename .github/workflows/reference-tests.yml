@@ -30,8 +30,9 @@ jobs:
 
       - name: Validate candidate OpenAPI contract and negative mutations
         run: |
-          python -m pip install --disable-pip-version-check PyYAML==6.0.3
+          python -m pip install --disable-pip-version-check PyYAML==6.0.3 jsonschema==4.26.0
           python scripts/validate-v3-openapi.py
+          python scripts/qualify-v3-http-exchange.py
 
       - name: Validate v3 RC readiness controls
         run: node scripts/validate-v3-readiness.mjs

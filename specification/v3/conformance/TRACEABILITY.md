@@ -43,6 +43,14 @@ This table supplements family-level coverage. It **does not** change the canonic
 
 **Status:** author-side reference evidence only. Passing CI is not upstream adoption, consumer interoperability or authorized closure of R03–R07.
 
+The reference exchange check (`python scripts/qualify-v3-http-exchange.py`) runs the
+development response through the checked serializer, validates its JSON wire
+representation against the public OpenAPI 3.1 schemas, and checks the relying
+consumer. It also shows that a substituted proposition can be schema-valid
+while the relying consumer rejects it; timestamp aliases are rejected at both
+boundaries. This is repository-local reference integration, not an independently
+implemented producer, HTTP deployment, or standalone JSON Schema package.
+
 ## Profile-scoped traceability rule
 
 A profile-specific requirement family is additional to core TRQP conformance and MUST remain traceable to a profile specification, executable evidence, and any external semantic authority on which the profile relies. Repository-local tests can prove that TRQP preserves the identifier boundary; they cannot redefine the meaning of an externally governed OID or URI.
