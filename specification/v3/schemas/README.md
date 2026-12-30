@@ -1,13 +1,14 @@
 # TRQP v3 candidate schemas
 
-This directory is the stable public discovery surface for candidate wire schemas.
+This directory is the public discovery surface for the downstream candidate HTTP contract and development schemas.
 
 The executable source schemas are currently maintained at:
 
-- [`../../../development/verification-material/schemas/wp7-request.schema.json`](../../../development/verification-material/schemas/wp7-request.schema.json) — qualified candidate request
-- [`../../../development/verification-material/schemas/wp7-response.schema.json`](../../../development/verification-material/schemas/wp7-response.schema.json) — candidate semantic response
+- [`../openapi.yaml`](../openapi.yaml) — public candidate HTTP request and semantic response schemas (`QualifiedRequest` and `SemanticResponse`)
+- [`../../../development/verification-material/schemas/request.schema.json`](../../../development/verification-material/schemas/request.schema.json) — development reference request model
+- [`../../../development/verification-material/schemas/response.schema.json`](../../../development/verification-material/schemas/response.schema.json) — legacy development evidence-aware response model
 
-The historical `wp7-*` filenames are engineering provenance, not intended public API names. `openapi.yaml` in the parent directory provides stable developer-facing component names (`QualifiedRequest`, `SemanticResponse`, `Evidence`, `Problem`) while retaining one executable schema source to avoid drift.
+The development files retain historical `wp7-*` placeholder `$id` values; these are not resolvable public schema locations or adopted identifiers. The development response uses `authoritative-negative` and `time_evaluated`. The public HTTP response uses `negative` and `evaluation_time`. They are distinct contracts; consumers must not substitute one schema for the other. The checked one-way adapter and its limits are described in [`../guides/MIGRATION-FROM-V2.md`](../guides/MIGRATION-FROM-V2.md).
 
 
 
