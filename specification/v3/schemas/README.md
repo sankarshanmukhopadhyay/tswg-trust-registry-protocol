@@ -5,10 +5,13 @@ This directory is the public discovery surface for the downstream candidate HTTP
 The executable source schemas are currently maintained at:
 
 - [`../openapi.yaml`](../openapi.yaml) — public candidate HTTP request and semantic response schemas (`QualifiedRequest` and `SemanticResponse`)
+- [`http-QualifiedRequest.schema.json`](http-QualifiedRequest.schema.json), [`http-SemanticResponse.schema.json`](http-SemanticResponse.schema.json), [`http-Problem.schema.json`](http-Problem.schema.json) — standalone JSON Schema Draft 2020-12 packages generated from the public OpenAPI components
 - [`../../../development/verification-material/schemas/request.schema.json`](../../../development/verification-material/schemas/request.schema.json) — development reference request model
 - [`../../../development/verification-material/schemas/response.schema.json`](../../../development/verification-material/schemas/response.schema.json) — legacy development evidence-aware response model
 
 The development files retain historical `wp7-*` placeholder `$id` values; these are not resolvable public schema locations or adopted identifiers. The development response uses `authoritative-negative` and `time_evaluated`. The public HTTP response uses `negative` and `evaluation_time`. They are distinct contracts; consumers must not substitute one schema for the other. The checked one-way adapter and its limits are described in [`../guides/MIGRATION-FROM-V2.md`](../guides/MIGRATION-FROM-V2.md).
+
+Regenerate the standalone HTTP packages with `python scripts/package-v3-http-schemas.py --write` from the repository root. CI runs the script without `--write` and fails on drift. These packages contain no independently assigned public `$id`; use their versioned repository paths. JSON Schema alone cannot verify that `evaluated_proposition` matches the request actually issued, that a reason is authorized by negotiated profiles, or that evidence is authoritative. Relying consumers must apply those checks separately.
 
 
 
