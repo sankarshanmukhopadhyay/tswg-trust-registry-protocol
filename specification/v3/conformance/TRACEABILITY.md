@@ -51,6 +51,12 @@ while the relying consumer rejects it; timestamp aliases are rejected at both
 boundaries. This is repository-local reference integration, not an independently
 implemented producer, HTTP deployment, or standalone JSON Schema package.
 
+The standalone candidate HTTP JSON Schemas under `specification/v3/schemas/http-*.schema.json`
+are generated from the OpenAPI components and checked for exact regeneration in CI.
+They validate wire shape, including the retired timestamp aliases, but do not
+prove that an echoed proposition matches the request or that negotiated authority
+and evidence support a semantic decision. These remain relying-consumer duties.
+
 ## Profile-scoped traceability rule
 
 A profile-specific requirement family is additional to core TRQP conformance and MUST remain traceable to a profile specification, executable evidence, and any external semantic authority on which the profile relies. Repository-local tests can prove that TRQP preserves the identifier boundary; they cannot redefine the meaning of an externally governed OID or URI.
