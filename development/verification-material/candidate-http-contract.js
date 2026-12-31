@@ -38,6 +38,17 @@ function validateCandidateExchange(request, response, negotiation = {}) {
   }
   if (request.critical_context !== undefined && !strings(request.critical_context)) errors.push('malformed-critical-context');
   if (request.required_profiles !== undefined && !strings(request.required_profiles)) errors.push('malformed-required-profiles');
+  const verifiedProfiles = Array.isArray(negotiation.verified_profiles) ? negotiation.verified_profiles : [];
+  for (const profile of Array.isArray(request.required_profiles) ? request.required_profiles : []) {
+    if (!verifiedProfiles.includes(profile)) errors.push('required-profile-unverified:' + profile);
+  }
+  // Core fields have defined reference semantics. Any other critical member
+  // needs affirmative support from the caller's verified negotiation result.
+  const coreContext = new Set(['verification_material', 'time', 'effective_at', 'evidence_as_of']);
+  const supportedContext = Array.isArray(negotiation.supported_context) ? negotiation.supported_context : [];
+  for (const key of Array.isArray(request.critical_context) ? request.critical_context : []) {
+    if (!coreContext.has(key) && !supportedContext.includes(key)) errors.push('critical-context-unverified:' + key);
+  }
   const context = request.context === undefined ? {} : request.context;
   if (!context || typeof context !== 'object' || Array.isArray(context)) {
     errors.push('malformed-context');
