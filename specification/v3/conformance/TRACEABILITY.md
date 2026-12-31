@@ -41,6 +41,11 @@ This table supplements family-level coverage. It **does not** change the canonic
 | R06 response proposition binding | `TRQP3-PROP-001`, `TRQP3-RESP-001` | Consumer compares entire `evaluated_proposition` with issued request; tests subject, authority, action, resource, material, critical context and profile substitution | Authenticity/transport protection, privacy/minimization assessment for echoed request, independent verifier acceptance |
 | R07 time coordinates | `TRQP3-TIME-001`–`006` | Separate `evaluation_time`, `context.time`, `effective_at` and `evidence_as_of` checks; adverse cutoff/alias tests | Historical record completeness and end-to-end #79 bitemporal behavior |
 
+The candidate HTTP classifier in `development/verification-material/candidate-http-contract.js`
+and its tests exercise R11's status/media/body boundary: 200 semantic response,
+503 Problem, mismatched status, wrong media type, semantic fields embedded in a
+Problem, and a substituted proposition. They do not exercise a deployed server.
+
 **Status:** author-side reference evidence only. Passing CI is not upstream adoption, consumer interoperability or authorized closure of R03–R07.
 
 The reference candidate consumer now rejects a required profile without

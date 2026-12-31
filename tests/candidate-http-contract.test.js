@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateCandidateExchange, serializeDevelopmentResponse } = require('../development/verification-material/candidate-http-contract');
+const { validateCandidateExchange, serializeDevelopmentResponse, classifyCandidateHttpResponse } = require('../development/verification-material/candidate-http-contract');
 const base = {
   trqp_version: '3.0-candidate', proposition_type: 'authorization',
   entity_id: 'did:example:principal', authority_id: 'did:example:registry',
@@ -17,6 +17,20 @@ function ok(req = base, response = makeResponse(req), negotiation = {}) {
   return validateCandidateExchange(req, response, negotiation).valid;
 }
 test('typed exact authorization with sufficient evidence is accepted', () => assert.equal(ok(), true));
+test('HTTP semantic result and processing Problem remain distinct', () => {
+  const semantic = classifyCandidateHttpResponse(base, 200, 'application/json; charset=utf-8', makeResponse());
+  assert.equal(semantic.kind, 'semantic-result');
+  const problem = { type: 'about:blank', title: 'Authoritative source unavailable', status: 503 };
+  assert.equal(classifyCandidateHttpResponse(base, 503, 'application/problem+json', problem).kind, 'processing-failure');
+  for (const [status, media, body] of [
+    [503, 'application/json', makeResponse()],
+    [200, 'application/problem+json', problem],
+    [503, 'application/problem+json', { ...problem, status: 400 }],
+    [503, 'application/problem+json', { ...problem, decision: 'negative' }],
+    [200, 'application/json', { ...makeResponse(), evaluated_proposition: { ...base, entity_id: 'did:example:other' } }],
+    [202, 'application/problem+json', problem]
+  ]) assert.equal(classifyCandidateHttpResponse(base, status, media, body).valid, false);
+});
 test('canonical object-key ordering does not invalidate an exact bound proposition', () => {
   const reversed = Object.fromEntries(Object.entries(base).reverse());
   assert.equal(ok(base, makeResponse(base, { evaluated_proposition: reversed })), true);

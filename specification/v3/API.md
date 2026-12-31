@@ -138,6 +138,13 @@ A profile-specific reason must be namespaced to a **verified negotiated** requir
 
 A processing failure is not a semantic negative. Where HTTP is used, materially revised errors SHOULD use RFC 9457 Problem Details.
 
+The reference `classifyCandidateHttpResponse` checks the status and media type
+before interpreting a response body. Only a validated `200 application/json`
+exchange is a semantic result. The declared non-200 statuses carry
+`application/problem+json` with a matching `status`; a Problem cannot assert
+`decision`, `authorized` or `recognized`. This helper checks the downstream
+HTTP boundary, not transport authenticity or the full RFC 9457 vocabulary.
+
 | HTTP | Situation | Semantic interpretation |
 |---:|---|---|
 | `200` | Semantic evaluation completed. | Inspect `decision`; 200 does not imply positive. |
