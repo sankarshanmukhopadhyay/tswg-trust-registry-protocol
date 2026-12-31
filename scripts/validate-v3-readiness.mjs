@@ -177,4 +177,4 @@ for (const p of walkFiles('specification/v3').filter(p => /\.(md|ya?ml|json)$/i.
   if (/\b(work[- ]packet|work[- ]tranche|restart checkpoint)\b/i.test(text)) fail(`internal execution vocabulary in public candidate artifact: ${p}`);
 }
 
-if (!process.exitCode) console.log(`RC readiness controls passed: ${ids.length} stable core requirement IDs; schema/prose/traceability/adoption controls coherent; experimental TSP binding accounted separately.`);
+if (!process.exitCode) console.log(`Candidate structural controls passed: ${ids.length} stable core requirement IDs and checked repository markers. This is not #82 qualification, external interoperability, or release approval.`);
