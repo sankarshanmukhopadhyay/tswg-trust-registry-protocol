@@ -497,7 +497,7 @@ Development history, upstream reconciliation, disposition records, stress models
 
 ## 26. Candidate disposition and branch invariant
 
-This document is **complete as the normative downstream v3 candidate specification** but **not authoritative as an adopted TRQP v3**.
+This document is the **normative text of the downstream v3 candidate**, not an adopted TRQP v3. Candidate qualification remains open under downstream issue #82; textual completeness does not establish conformance or interoperability.
 
 A competent implementer should be able to understand the proposed protocol behavior from this document, then use the adjacent API, schemas, examples, guides, conformance controls, and tests to implement and verify it without reconstructing semantics from issues, pull requests, or work-package history.
 
@@ -508,7 +508,7 @@ main            = stable downstream TRQP v2
 draft/next-trqp = complete downstream proposed TRQP v3
 ```
 
-Completion of the candidate does not imply or require a merge to `main`. The candidate branch is review-ready when repository/document references validate, schemas/examples remain aligned with this specification, and the complete conformance/reference suite and RC-readiness controls are green.
+Completion of the candidate does not imply or require a merge to `main`. Green repository checks establish bounded author-side evidence for review. Candidate qualification also requires disposition of the remaining contract, history, security and consumer-path findings under #82; independent or authorized acceptance is recorded separately.
 
 ## 27. IANA considerations
 
