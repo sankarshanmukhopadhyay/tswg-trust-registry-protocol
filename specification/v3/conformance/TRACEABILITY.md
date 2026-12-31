@@ -43,6 +43,12 @@ This table supplements family-level coverage. It **does not** change the canonic
 
 **Status:** author-side reference evidence only. Passing CI is not upstream adoption, consumer interoperability or authorized closure of R03–R07.
 
+The reference candidate consumer now rejects a required profile without
+`verified_profiles` and unfamiliar critical context without `supported_context`
+supplied by the caller's verified negotiation path. Tests cover both missing
+support and affirmative support. Authentication and provenance of those inputs
+remain outside this function and must be established by an integrating client.
+
 The reference exchange check (`python scripts/qualify-v3-http-exchange.py`) runs the
 development response through the checked serializer, validates its JSON wire
 representation against the public OpenAPI 3.1 schemas, and checks the relying
