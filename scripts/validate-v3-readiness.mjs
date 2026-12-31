@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 const root = process.cwd();
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
@@ -15,6 +16,20 @@ const walkFiles = dir => {
 
 // Reader-facing v3 product artifacts are authoritative for candidate readiness.
 const spec = read('specification/v3/TRQP-V3.md');
+// A green structural gate must not survive corruption of the public HTTP
+// contract or weakening of these safety-critical normative obligations.
+const openapi = spawnSync('python3', ['scripts/validate-v3-openapi.py'], { cwd: root, encoding: 'utf8' });
+if (openapi.status !== 0) fail(`candidate OpenAPI validation failed: ${(openapi.stderr || openapi.error?.message || '').trim()}`);
+const obligations = [
+  ['TRQP3-PROP-001', ['**MUST**', '**MUST NOT**']],
+  ['TRQP3-CTX-001', ['**MUST**', '**MUST NOT**']],
+  ['TRQP3-LIFE-003', ['**MUST**']],
+  ['TRQP3-EVID-002', ['**MUST NOT**']]
+];
+for (const [id, modals] of obligations) {
+  const line = spec.split('\n').find(value => value.includes('`' + id + '`') && modals.every(modal => value.includes(modal)));
+  if (!line) fail(`safety obligation weakened or absent: ${id}`);
+}
 const req = read('specification/v3/conformance/REQUIREMENTS.md');
 const trace = read('specification/v3/conformance/TRACEABILITY.md');
 const coverage = read('specification/v3/conformance/COVERAGE.md');
