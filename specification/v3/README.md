@@ -36,6 +36,8 @@ If a development/evidence artifact appears to introduce normative protocol behav
 
 `main` remains the stable downstream TRQP v2 line. `draft/next-trqp` is intentionally a separate, self-contained proposed-v3 branch for review, implementation and interoperability work. Completion of this candidate does **not** imply promotion to `main`.
 
+The local `specs-draft.json` render input points to this directory and `TRQP-V3.md`. The repository's Pages deployment workflow currently runs on `main` only; a successful candidate source check does not establish a deployed v3 page.
+
 The v3 designation, final upstream schema identifiers/member spelling, production binding selection and upstream adoption remain external authority decisions. The `/trqp/v3/query` path documented by the candidate OpenAPI contract is a downstream HTTP-binding convention, not an adopted upstream endpoint identifier.
 
 Optional profiles and bindings do not weaken the transport-neutral semantic core. A profile- or binding-specific conformance claim is additional to, and scoped separately from, core TRQP v3 conformance.
