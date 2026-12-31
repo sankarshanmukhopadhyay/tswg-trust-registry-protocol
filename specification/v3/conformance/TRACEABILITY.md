@@ -86,6 +86,13 @@ A binding-specific requirement family is additional to core TRQP conformance and
 
 ## MUST accounting rule
 
+The candidate readiness command now invokes the OpenAPI validator and guards
+four safety-critical normative clauses (`TRQP3-PROP-001`, `CTX-001`, `LIFE-003`,
+`EVID-002`) against loss of their BCP 14 strength. The original external review
+verifier's combined malformed-OpenAPI and MUST-to-MAY mutation is rejected by
+this gate. This is bounded mutation coverage, not a complete prose-to-test
+proof for every normative obligation.
+
 A candidate MUST is accounted for only when it is represented by a stable requirement ID, has a normative prose location, has schema/wire disposition where applicable, and has positive/negative executable evidence or an explicit non-machine-testable rationale.
 
 No requirement family above may remain `unmapped` in a publication-ready candidate. Independent external interoperability is not substituted with repository-local evidence and remains explicitly bounded.
