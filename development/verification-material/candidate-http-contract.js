@@ -106,6 +106,25 @@ function validateCandidateExchange(request, response, negotiation = {}) {
   return { valid: errors.length === 0, errors };
 }
 
+const PROBLEM_STATUSES = new Set([400, 406, 409, 422, 503]);
+function classifyCandidateHttpResponse(request, status, contentType, body, negotiation = {}) {
+  const media = typeof contentType === 'string' ? contentType.split(';', 1)[0].trim().toLowerCase() : '';
+  if (status === 200) {
+    if (media !== 'application/json') return { valid: false, kind: 'invalid-http-contract', errors: ['semantic-media-type-mismatch'] };
+    const checked = validateCandidateExchange(request, body, negotiation);
+    return checked.valid ? { valid: true, kind: 'semantic-result', response: body } :
+      { valid: false, kind: 'invalid-http-contract', errors: checked.errors };
+  }
+  if (!PROBLEM_STATUSES.has(status) || media !== 'application/problem+json' ||
+      !body || typeof body !== 'object' || Array.isArray(body) ||
+      !text(body.type) || !text(body.title) || body.status !== status ||
+      Object.hasOwn(body, 'decision') || Object.hasOwn(body, 'authorized') ||
+      Object.hasOwn(body, 'recognized')) {
+    return { valid: false, kind: 'invalid-http-contract', errors: ['processing-problem-mismatch'] };
+  }
+  return { valid: true, kind: 'processing-failure', problem: body };
+}
+
 // Explicit boundary for the older development response model. This adapter is
 // not an alternative HTTP parser and does not infer proposition identity.
 function serializeDevelopmentResponse(request, legacy, negotiation = {}) {
@@ -137,4 +156,4 @@ function serializeDevelopmentResponse(request, legacy, negotiation = {}) {
   return Object.freeze(result);
 }
 
-module.exports = { validateCandidateExchange, serializeDevelopmentResponse };
+module.exports = { validateCandidateExchange, serializeDevelopmentResponse, classifyCandidateHttpResponse };
