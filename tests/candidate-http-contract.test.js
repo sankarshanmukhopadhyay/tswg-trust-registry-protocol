@@ -112,6 +112,27 @@ test('missing binding, type or evaluation timestamp is rejected', () => {
   assert.equal(ok(base, makeResponse(base, { evaluation_time: undefined })), false);
 });
 
+test('HTTP consumer rejects impossible RFC 3339 calendar and clock values', () => {
+  for (const bad of ['2026-02-30T00:00:00Z', '2025-02-29T00:00:00Z',
+    '2026-12-25T24:00:00Z', '2026-12-25T00:60:00Z',
+    '2026-12-25T00:00:60Z', '2026-12-25T00:00:00+24:00']) {
+    assert.equal(classifyCandidateHttpResponse(base, 200, 'application/json',
+      makeResponse(base, { evaluation_time: bad })).valid, false, bad);
+    const request = { ...base, context: { time: bad }, critical_context: ['time'] };
+    assert.equal(classifyCandidateHttpResponse(request, 200, 'application/json',
+      makeResponse(request)).valid, false, bad);
+  }
+  const leap = '2024-02-29T23:59:59.123+05:30';
+  const request = { ...base, context: { time: leap }, critical_context: ['time'] };
+  assert.equal(classifyCandidateHttpResponse(request, 200, 'application/json',
+    makeResponse(request, { evaluation_time: leap })).kind, 'semantic-result');
+  const historical = { ...base, context: { effective_at: '2026-04-31T00:00:00Z', evidence_as_of: leap },
+    critical_context: ['effective_at', 'evidence_as_of'], required_profiles: ['bitemporal-history'] };
+  assert.equal(classifyCandidateHttpResponse(historical, 200, 'application/json',
+    makeResponse(historical, { effective_at: historical.context.effective_at, evidence_as_of: leap }),
+    { verified_profiles: ['bitemporal-history'] }).valid, false);
+});
+
 test('canonical consumer rejects legacy time aliases even alongside a valid timestamp', () => {
   for (const field of ['time_evaluated', 'time_requested']) {
     const response = makeResponse(base, { [field]: '2026-12-25T00:00:00Z' });
