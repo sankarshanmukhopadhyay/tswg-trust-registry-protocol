@@ -13,8 +13,8 @@ const makeResponse = (request = base, overrides = {}) => ({
   evaluation_time: '2026-12-25T00:00:00Z', authorized: true,
   evidence_state: 'sufficient', evidence: [], ...overrides
 });
-function ok(req = base, response = makeResponse(req)) {
-  return validateCandidateExchange(req, response).valid;
+function ok(req = base, response = makeResponse(req), negotiation = {}) {
+  return validateCandidateExchange(req, response, negotiation).valid;
 }
 test('typed exact authorization with sufficient evidence is accepted', () => assert.equal(ok(), true));
 test('canonical object-key ordering does not invalidate an exact bound proposition', () => {
@@ -62,12 +62,22 @@ test('bitemporal evidence cutoff remains independent from effective time', () =>
   const req = { ...base, context: { effective_at: '2027-03-01T00:00:00Z', evidence_as_of: '2026-12-01T00:00:00Z' },
     critical_context: ['effective_at','evidence_as_of'], required_profiles: ['bitemporal-history'] };
   const result = makeResponse(req, { effective_at: req.context.effective_at, evidence_as_of: req.context.evidence_as_of, authorized: false, decision:'negative', reason:'revoked' });
-  assert.equal(ok(req, result), true);
+  assert.equal(ok(req, result), false);
+  assert.equal(ok(req, result, { verified_profiles: ['bitemporal-history'] }), true);
   assert.equal(ok(req, { ...result, evidence_as_of: '2027-04-01T00:00:00Z' }), false);
   assert.equal(ok(req, { ...result, effective_at: '2026-01-01T00:00:00Z' }), false);
   assert.equal(ok({ ...req, required_profiles: [] }, makeResponse(req)), false);
   assert.equal(ok({ ...req, critical_context: [] }, makeResponse(req)), false);
   assert.equal(ok({ ...req, context: { effective_at: req.context.effective_at } }, makeResponse(req)), false);
+});
+test('required profile and unfamiliar critical semantics require affirmative negotiation', () => {
+  const profiled = { ...base, required_profiles: ['strict-audit'] };
+  assert.equal(ok(profiled), false);
+  assert.equal(ok(profiled, makeResponse(profiled), { verified_profiles: ['strict-audit'] }), true);
+  const extended = { ...base, context: { ...base.context, amount: 5000 }, critical_context: ['verification_material', 'amount'] };
+  assert.equal(ok(extended), false);
+  assert.equal(ok(extended, makeResponse(extended), { supported_context: ['amount'] }), true);
+  assert.equal(ok(extended, makeResponse(extended), { verified_profiles: ['strict-audit'] }), false);
 });
 test('context.time is preserved and not silently reinterpreted as effective_at', () => {
   const req = { ...base, context: { time: '2026-01-01T00:00:00Z' }, critical_context:['time'] };
