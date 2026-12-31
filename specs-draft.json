@@ -2,10 +2,10 @@
     "specs": [
         {
             "title": "Trust Registry Query Protocol (TRQP) v3 — Downstream Candidate",
-            "spec_directory": "./development/next-draft",
+            "spec_directory": "./specification/v3",
             "output_path": "./dist/candidate-v3",
             "markdown_paths": [
-                "CANDIDATE-TRQP-V3.md"
+                "TRQP-V3.md"
             ],
             "katex": false,
             "logo": "https://raw.githubusercontent.com/trustoverip/logo-assets/master/logos/ToIP-Logo-Color-SolidDimensional-Horizontal-LightOnDark.svg",
