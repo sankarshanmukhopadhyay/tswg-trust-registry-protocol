@@ -183,13 +183,13 @@ Grounding is optional in the core Candidate v3 contract. A profile **MAY** requi
 
 A responder **MUST NOT** expose evidence or provenance information that the requester is not authorized to receive merely to populate grounding metadata. Implementations SHOULD prefer stable, bounded references or digests over internal persistence identifiers.
 
-### 5.2 Absence
+### 5.3 Absence
 
 Absence **MAY** support an authoritative negative only when the evidence source is authoritative and complete for the evaluated scope and temporally sufficient for the requested evaluation. Record absence from an incomplete, stale, unavailable or non-authoritative source **MUST** yield `indeterminate`. [`TRQP3-EVID-003`]
 
 This rule prevents a common failure mode: “not found” is not equivalent to “known false.” A timeout, stale cache, partial registry, or unauthorized mirror cannot establish authoritative absence.
 
-### 5.3 Not applicable
+### 5.4 Not applicable
 
 A `not-applicable` outcome is semantically distinct from both authoritative negative and indeterminate evidence. Implementations **MUST** preserve that distinction in machine-actionable results.
 
@@ -522,6 +522,7 @@ If a future adopted version defines globally registered media types, well-known 
 
 - **RFC 2119 / BCP 14** — S. Bradner, *Key words for use in RFCs to Indicate Requirement Levels*.
 - **RFC 8174 / BCP 14** — B. Leiba, *Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words*.
+- **RFC 3339** — G. Klyne, C. Newman, *Date and Time on the Internet: Timestamps*, for candidate HTTP date-time members.
 - **RFC 9457** — M. Nottingham, E. Wilde, S. Dalal, *Problem Details for HTTP APIs*, for the candidate HTTP processing-error representation where applicable.
 
 ### 28.2 Informative references
