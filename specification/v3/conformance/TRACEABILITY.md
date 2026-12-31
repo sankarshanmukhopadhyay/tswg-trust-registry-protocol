@@ -49,6 +49,14 @@ supplied by the caller's verified negotiation path. Tests cover both missing
 support and affirmative support. Authentication and provenance of those inputs
 remain outside this function and must be established by an integrating client.
 
+`tests/candidate-discovery-exchange.test.js` now composes the existing capability
+validation, candidate negotiation and exact relying consumer. It rejects stale
+or disallowed publishers, unexpected service/endpoint, missing critical/profile
+support, v2 fallback and substituted proposition. The local publisher allowlist
+and expected target are explicit caller policy; the reference path does not
+authenticate document transport, prove registry authority or test a deployed
+producer. Those remain separate assurance requirements.
+
 The reference exchange check (`python scripts/qualify-v3-http-exchange.py`) runs the
 development response through the checked serializer, validates its JSON wire
 representation against the public OpenAPI 3.1 schemas, and checks the relying
