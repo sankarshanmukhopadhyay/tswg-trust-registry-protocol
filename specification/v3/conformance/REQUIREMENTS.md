@@ -28,7 +28,7 @@ This register assigns stable downstream identifiers to the candidate's release-s
 | TRQP3-LIFE-003 | 4 | Insufficient historical evidence resolves indeterminate. | historical evidence-gap vector |
 | TRQP3-EVID-001 | 5.1 | Evidence sufficiency considers authority, scope, completeness, freshness, temporal coverage, provenance and conflict as relevant. | evidence sufficiency matrix |
 | TRQP3-EVID-002 | 5.1 | Insufficient evidence is neither positive nor authoritative negative. | incomplete/stale/unavailable/conflicting vectors |
-| TRQP3-EVID-003 | 5.2 | Absence is authoritative negative only with authoritative, complete and temporally sufficient evidence. | complete-absence vs insufficient-absence vectors |
+| TRQP3-EVID-003 | 5.3 | Absence is authoritative negative only with authoritative, complete and temporally sufficient evidence. | complete-absence vs insufficient-absence vectors |
 | TRQP3-DEC-001 | 6 | Results distinguish positive, negative, indeterminate and not-applicable. | decision-class vectors |
 | TRQP3-DEC-002 | 6 | Consumers do not infer semantic decision solely from transport status/success/absence. | transport/semantic differential vectors |
 | TRQP3-REQ-001 | 7 | Invalid or contradictory critical declarations are not repaired by dropping conditions. | malformed-critical-context vector |
