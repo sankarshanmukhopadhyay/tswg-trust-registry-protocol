@@ -8,7 +8,7 @@ The candidate preserves a strict distinction between semantic decision state and
 
 ## Status of this document
 
-**Status:** complete downstream release-candidate proposal; not an adopted Trust Over IP specification.
+**Status:** downstream candidate draft for technical review; not an adopted Trust Over IP specification or a conformance-certified release.
 
 **Authority boundary:** this document is the normative specification for the downstream v3 candidate carried on `draft/next-trqp`. It does not modify the authority of the approved v2 specification, and the name “v3” remains a downstream working designation until upstream disposition. Supporting traceability, test, reconciliation, and development-evidence artifacts are assurance material. An implementer MUST NOT need them to reconstruct normative candidate behavior.
 
@@ -478,7 +478,7 @@ The public developer surface under `specification/v3/` intentionally separates s
 
 ## 24. Upstream and external authority boundaries
 
-The downstream candidate is semantically complete for RC review. The following remain external decisions/evidence rather than local semantic OPENs:
+This downstream candidate sets out a complete proposed semantic direction for review. The following remain external decisions/evidence and explicit review questions rather than claims of adopted interoperability:
 
 1. upstream adoption of a major-version or equivalent mandatory-profile mechanism and final naming;
 2. final upstream wire member names/schema identifiers;
@@ -497,7 +497,7 @@ Development history, upstream reconciliation, disposition records, stress models
 
 ## 26. Candidate disposition and branch invariant
 
-This document is the **normative text of the downstream v3 candidate**, not an adopted TRQP v3. Candidate qualification remains open under downstream issue #82; textual completeness does not establish conformance or interoperability.
+This document is the **normative text of the downstream v3 candidate**, not an adopted TRQP v3. Author-side review qualification is recorded under downstream issue #82; textual completeness and repository-local tests do not establish conformance, external interoperability, or upstream acceptance.
 
 A competent implementer should be able to understand the proposed protocol behavior from this document, then use the adjacent API, schemas, examples, guides, conformance controls, and tests to implement and verify it without reconstructing semantics from issues, pull requests, or work-package history.
 
@@ -505,10 +505,10 @@ The branch invariant is:
 
 ```text
 main            = stable downstream TRQP v2
-draft/next-trqp = complete downstream proposed TRQP v3
+draft/next-trqp = downstream TRQP v3 candidate for review
 ```
 
-Completion of the candidate does not imply or require a merge to `main`. Green repository checks establish bounded author-side evidence for review. Candidate qualification also requires disposition of the remaining contract, history, security and consumer-path findings under #82; independent or authorized acceptance is recorded separately.
+Preparing this candidate for review does not imply or require a merge to `main`. Green repository checks establish bounded author-side evidence. The remaining contract, history, security and consumer-path questions are disclosed in #82 and the adjacent review guidance; independent or authorized acceptance is recorded separately.
 
 ## 27. IANA considerations
 
