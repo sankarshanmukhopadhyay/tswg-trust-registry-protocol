@@ -22,11 +22,17 @@ test('HTTP semantic result and processing Problem remain distinct', () => {
   assert.equal(semantic.kind, 'semantic-result');
   const problem = { type: 'about:blank', title: 'Authoritative source unavailable', status: 503 };
   assert.equal(classifyCandidateHttpResponse(base, 503, 'application/problem+json', problem).kind, 'processing-failure');
+  assert.equal(classifyCandidateHttpResponse(base, 422, 'application/problem+json',
+    { ...problem, status: 422 }).kind, 'processing-failure');
+  assert.equal(classifyCandidateHttpResponse(base, 200, 'application/json',
+    makeResponse(base, { decision:'indeterminate', reason:'evidence-incomplete',
+      evidence_state:'incomplete', authorized:false })).kind, 'semantic-result');
   for (const [status, media, body] of [
     [503, 'application/json', makeResponse()],
     [200, 'application/problem+json', problem],
     [503, 'application/problem+json', { ...problem, status: 400 }],
     [503, 'application/problem+json', { ...problem, decision: 'negative' }],
+    [422, 'application/json', makeResponse()],
     [200, 'application/json', { ...makeResponse(), evaluated_proposition: { ...base, entity_id: 'did:example:other' } }],
     [202, 'application/problem+json', problem]
   ]) assert.equal(classifyCandidateHttpResponse(base, status, media, body).valid, false);
