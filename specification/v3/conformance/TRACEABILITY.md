@@ -13,6 +13,7 @@ The stable candidate requirement IDs are defined in [`REQUIREMENTS.md`](REQUIREM
 | `TRQP3-TIME-*` | bitemporal effective/recording time, evidence cutoff and retroactive corrections | `tests/historical-evaluation.test.js`; `development/verification-material/history.js`; request/response schema temporal fields | covered-local; independently archived record completeness external |
 | `TRQP3-LIFE-*` | revocation, expiry, supersession, historical evaluation | lifecycle and historical-evaluation tests; agentic historical vectors | covered-local |
 | `TRQP3-EVID-*` | evidence authority/completeness/freshness/conflict | evidence-indeterminacy and conformance tests | covered-local |
+| `TRQP3-GROUND-*` | optional bounded grounding without decision override or unauthorized disclosure | `tests/response-grounding.test.js`; `tests/response-grounding-history.test.js`; specific IDs and cases in `REQUIREMENTS.md` | covered-local for shape/temporal negatives; source authority and recipient permission are external |
 | `TRQP3-DEC-*` | positive/negative/indeterminate/not-applicable | conformance vectors and evidence tests | covered-local |
 | `TRQP3-REQ-*` | malformed/contradictory critical declarations | wire/schema and negotiation negative tests | covered-local |
 | `TRQP3-EVAL-*` | exact evaluation and uncertainty preservation | executable reference-model tests | covered-local |
@@ -69,6 +70,15 @@ consumer. It also shows that a substituted proposition can be schema-valid
 while the relying consumer rejects it; timestamp aliases are rejected at both
 boundaries. This is repository-local reference integration, not an independently
 implemented producer, HTTP deployment, or standalone JSON Schema package.
+
+`python scripts/qualify-v3-http-loopback.py` uses a separate Python fixture
+producer over a real loopback HTTP request/response, validates the packaged
+request/response/Problem schemas, and sends the received status, media type and
+body through the JavaScript relying consumer. It exercises positive, negative,
+indeterminate, substituted proposition, unverified profile, impossible date,
+legacy alias and 422 Problem/wrong-media cases. This is cross-language fixture
+integration; the fixture does not establish registry authority, deployed
+transport authenticity, evidence sufficiency or independent producer adoption.
 
 The standalone candidate HTTP JSON Schemas under `specification/v3/schemas/http-*.schema.json`
 are generated from the OpenAPI components and checked for exact regeneration in CI.

@@ -13,6 +13,7 @@ This matrix links stable candidate requirement families to executable evidence. 
 | TRQP3-TIME-* | `tests/historical-evaluation.test.js`; effective-time/cutoff correction vectors; temporal schema fields | historical attribution and correction non-rewrite | covered-local; authoritative record completeness remains an external input |
 | TRQP3-LIFE-* | lifecycle/historical tests | expiry, revocation, historical-before-revocation | covered |
 | TRQP3-EVID-* | evidence/conformance tests | capability-only, stale/revoked evidence boundaries | covered |
+| TRQP3-GROUND-* | response-grounding schema and historical tests | source/authority identity, temporal coverage, no result override | covered-local for shape; authentic authority and disclosure permission unverified |
 | TRQP3-DEC-* | conformance vectors | non-positive delegated outcomes | covered |
 | TRQP3-REQ-* | request/conformance vectors | malformed/critical conditions | covered |
 | TRQP3-EVAL-* | reference-model suite | exact delegated proposition | covered |

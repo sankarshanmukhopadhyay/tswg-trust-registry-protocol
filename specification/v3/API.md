@@ -152,7 +152,7 @@ HTTP boundary, not transport authenticity or the full RFC 9457 vocabulary.
 | `400` | Malformed or contradictory request. | Processing failure; no semantic negative. |
 | `406` | Required candidate version/profile/critical semantics cannot be negotiated. | Processing failure; MUST NOT silently retry as generic v2. |
 | `409` | Mandatory profile/processing obligations conflict. | Processing failure/fail closed. |
-| `422` | Request is syntactically valid but cannot be evaluated under declared critical semantics. | Processing failure or indeterminate according to binding/profile contract; never silently broaden. |
+| `422` | Request is syntactically valid but cannot be processed under declared critical semantics. | Processing failure with Problem Details; no semantic decision. An evaluated but unresolved proposition instead uses a `200` semantic `indeterminate` result. |
 | `503` | Required authoritative evidence/service unavailable. | Transport/processing failure; MUST NOT become authoritative negative. |
 
 Problem Details should expose a stable `type`, `title`, `status`, and bounded machine-readable extensions such as unsupported critical members or profiles. Human-readable `detail` is not a protocol decision field.

@@ -45,9 +45,12 @@ const discoveryNegotiationTests = read('tests/s21-05-discovery-negotiation.test.
 
 const ids = [...new Set(req.match(/TRQP3-[A-Z]+-[0-9]+/g) || [])];
 if (!ids.length) fail('no stable TRQP3 requirement IDs found');
+for (const id of new Set(spec.match(/TRQP3-[A-Z]+-[0-9]+/g) || [])) {
+  if (!ids.includes(id)) fail(`normative candidate ID absent from requirement register: ${id}`);
+}
 for (const id of ids) if (!trace.includes(id) && !trace.includes(id.replace(/-[0-9]+$/, '-*'))) fail(`unmapped normative requirement ${id}`);
 
-for (const family of ['PROP','MAT','CTX','LIFE','EVID','DEC','REQ','EVAL','RESP','NEG','BIND','DISC','PROF','REC','ERR','SEC','PRIV','AUD','COMP']) {
+for (const family of ['PROP','MAT','CTX','LIFE','EVID','GROUND','DEC','REQ','EVAL','RESP','NEG','BIND','DISC','PROF','REC','ERR','SEC','PRIV','AUD','COMP']) {
   if (!trace.includes(`TRQP3-${family}-*`)) fail(`missing traceability family TRQP3-${family}-*`);
 }
 
