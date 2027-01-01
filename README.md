@@ -17,7 +17,7 @@ main
 └── stable downstream TRQP v2
 
 draft/next-trqp
-└── complete downstream proposed TRQP v3
+└── downstream candidate TRQP v3 for review
 ```
 
 Completion of the v3 candidate **does not imply promotion to `main`**. Any future adoption, upstream contribution or replacement of the stable downstream line is a separate governance decision.
