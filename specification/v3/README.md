@@ -1,6 +1,6 @@
 # Trust Registry Query Protocol — Candidate v3
 
-> **Normative downstream candidate.** This directory is the canonical public product surface for the complete proposed TRQP v3 carried on `draft/next-trqp`. It is not an adopted Trust Over IP specification.
+> **Downstream candidate for technical review.** This directory is the canonical public product surface for proposed TRQP v3 on `draft/next-trqp`. It is not an adopted Trust Over IP specification or a conformance-certified release.
 
 ## Start here
 
@@ -41,6 +41,14 @@ The local `specs-draft.json` render input points to this directory and `TRQP-V3.
 The v3 designation, final upstream schema identifiers/member spelling, production binding selection and upstream adoption remain external authority decisions. The `/trqp/v3/query` path documented by the candidate OpenAPI contract is a downstream HTTP-binding convention, not an adopted upstream endpoint identifier.
 
 Optional profiles and bindings do not weaken the transport-neutral semantic core. A profile- or binding-specific conformance claim is additional to, and scoped separately from, core TRQP v3 conformance.
+
+## Review focus and limits
+
+The public candidate HTTP contract and worked examples are checked together. The older development evidence schema is a separate internal model; its different decision and timestamp spellings are not alternative HTTP wire values. Repository CI exercises a scripted loopback producer, the relying consumer, negative cases, and local rendering of candidate v3 and retained v2. It does not test an independently operated registry or a deployed v3 site.
+
+Reviewers should examine the unresolved [R01–R18 disposition and evidence boundaries](https://github.com/sankarshanmukhopadhyay/tswg-trust-registry-protocol/issues/82), particularly [#79](https://github.com/sankarshanmukhopadhyay/tswg-trust-registry-protocol/issues/79) historical provenance/completeness, security-profile and publisher authenticity, the relationship between inclusive material `valid_until` and exclusive historical `effective_until`, processing-semantics identifier governance, and clause-level conformance traceability. An echoed request supports exact comparison by its intended recipient but needs confidentiality protection; it does not authenticate its producer.
+
+These are review questions and evidence limits, not implicit permissions to broaden a proposition, infer historical state from a current snapshot, or claim independent interoperability. The branch remains separate from approved v2 on `main` and from upstream adoption authority.
 
 ## Implementation package
 
