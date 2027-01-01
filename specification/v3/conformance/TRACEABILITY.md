@@ -80,6 +80,13 @@ legacy alias and 422 Problem/wrong-media cases. This is cross-language fixture
 integration; the fixture does not establish registry authority, deployed
 transport authenticity, evidence sufficiency or independent producer adoption.
 
+`python scripts/validate-v3-examples.py` checks every worked JSON response
+against the standalone public HTTP schema and its corresponding issued request,
+then exercises the relying consumer. This rejects stale example member names,
+unbound results and unnegotiated profile/context claims. The scripted
+negotiation inputs and example evidence remain illustrative, not authentic
+source or publisher assurance.
+
 The standalone candidate HTTP JSON Schemas under `specification/v3/schemas/http-*.schema.json`
 are generated from the OpenAPI components and checked for exact regeneration in CI.
 They validate wire shape, including the retired timestamp aliases, but do not

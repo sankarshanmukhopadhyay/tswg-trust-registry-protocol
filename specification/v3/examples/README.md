@@ -15,22 +15,29 @@ The examples are deliberately written as **request → evaluation → outcome** 
   "authority_id": "did:example:registry",
   "action": "provide-service",
   "resource": "urn:service:regulated",
-  "required_profiles": ["candidate-core"]
+  "proposition_type": "authorization"
 }
 ```
 
 ### Evaluation
 
-The processor establishes that the requested candidate contract and profile are supported, resolves the exact principal/authority/action/resource proposition, and obtains authoritative, complete, fresh evidence for the relevant registry scope.
+The processor establishes the requested candidate contract, resolves the exact principal/authority/action/resource proposition, and obtains authoritative, complete, fresh evidence for the relevant registry scope.
 
 ### Response
 
 ```json
 {
+  "evaluated_proposition": {
+    "trqp_version": "3.0-candidate",
+    "entity_id": "did:example:provider",
+    "authority_id": "did:example:registry",
+    "action": "provide-service",
+    "resource": "urn:service:regulated",
+    "proposition_type": "authorization"
+  },
   "decision": "positive",
   "reason": "evidence-supports-proposition",
   "authorized": true,
-  "recognized": false,
   "evaluation_time": "2026-09-14T00:00:00Z",
   "evidence_state": "sufficient",
   "evidence": [
@@ -57,11 +64,13 @@ The relying party may rely only on the exact proposition evaluated. This result 
   "authority_id": "did:example:registry",
   "action": "provide-service",
   "resource": "urn:service:regulated",
-  "critical_context": ["verification_material"],
+  "critical_context": [
+    "verification_material"
+  ],
   "context": {
     "verification_material": "urn:key:provider:old"
   },
-  "required_profiles": ["candidate-material-binding"]
+  "proposition_type": "authorization"
 }
 ```
 
@@ -73,8 +82,22 @@ The principal remains recognized and authorized for the service, but the exact k
 
 ```json
 {
+  "evaluated_proposition": {
+    "trqp_version": "3.0-candidate",
+    "entity_id": "did:example:provider",
+    "authority_id": "did:example:registry",
+    "action": "provide-service",
+    "resource": "urn:service:regulated",
+    "critical_context": [
+      "verification_material"
+    ],
+    "context": {
+      "verification_material": "urn:key:provider:old"
+    },
+    "proposition_type": "authorization"
+  },
   "decision": "negative",
-  "reason": "verification-material-superseded",
+  "reason": "superseded",
   "authorized": false,
   "evaluation_time": "2026-09-14T00:00:00Z",
   "evidence_state": "sufficient"
@@ -95,8 +118,16 @@ The processor has insufficient evidence to establish either support or authorita
 
 ```json
 {
+  "evaluated_proposition": {
+    "trqp_version": "3.0-candidate",
+    "entity_id": "did:example:provider",
+    "authority_id": "did:example:registry",
+    "action": "provide-service",
+    "resource": "urn:service:regulated",
+    "proposition_type": "authorization"
+  },
   "decision": "indeterminate",
-  "reason": "evidence-unavailable",
+  "reason": "source-unavailable",
   "authorized": null,
   "evaluation_time": "2026-09-14T00:00:00Z",
   "evidence_state": "unavailable"
@@ -113,8 +144,16 @@ The evidence is authoritative, complete, and fresh. Absence therefore has semant
 
 ```json
 {
+  "evaluated_proposition": {
+    "trqp_version": "3.0-candidate",
+    "entity_id": "did:example:provider",
+    "authority_id": "did:example:registry",
+    "action": "provide-service",
+    "resource": "urn:service:regulated",
+    "proposition_type": "authorization"
+  },
   "decision": "negative",
-  "reason": "authoritative-absence",
+  "reason": "not-listed",
   "authorized": false,
   "evaluation_time": "2026-09-14T00:00:00Z",
   "evidence_state": "sufficient"
@@ -134,12 +173,20 @@ Compare this with Example 3: both may involve “no positive record,” but only
   "authority_id": "did:example:authority",
   "action": "provide-service",
   "resource": "urn:service:regulated",
-  "critical_context": ["verification_material"],
+  "critical_context": [
+    "verification_material",
+    "effective_at",
+    "evidence_as_of"
+  ],
   "context": {
-    "verification_material": "urn:key:provider:2026-01"
+    "verification_material": "urn:key:provider:2026-01",
+    "effective_at": "2026-06-01T12:00:00Z",
+    "evidence_as_of": "2026-06-01T12:00:00Z"
   },
-  "evaluation_time": "2026-06-01T12:00:00Z",
-  "required_profiles": ["candidate-material-binding"]
+  "required_profiles": [
+    "bitemporal-history"
+  ],
+  "proposition_type": "authorization"
 }
 ```
 
@@ -147,21 +194,44 @@ Assume the material was valid on 1 June and revoked on 1 August.
 
 ### Evaluation
 
-The processor must evaluate the state applicable on 1 June. Current revocation must not be projected backwards.
+The processor must evaluate the state applicable on 1 June using only authoritative assertions recorded by the 1 June cutoff. Current revocation must not be projected backwards.
 
 ### Historical outcome
 
 ```json
 {
+  "evaluated_proposition": {
+    "trqp_version": "3.0-candidate",
+    "entity_id": "did:example:provider",
+    "authority_id": "did:example:authority",
+    "action": "provide-service",
+    "resource": "urn:service:regulated",
+    "critical_context": [
+      "verification_material",
+      "effective_at",
+      "evidence_as_of"
+    ],
+    "context": {
+      "verification_material": "urn:key:provider:2026-01",
+      "effective_at": "2026-06-01T12:00:00Z",
+      "evidence_as_of": "2026-06-01T12:00:00Z"
+    },
+    "required_profiles": [
+      "bitemporal-history"
+    ],
+    "proposition_type": "authorization"
+  },
   "decision": "positive",
-  "reason": "historical-evidence-supports-proposition",
+  "reason": "established",
   "authorized": true,
-  "evaluation_time": "2026-06-01T12:00:00Z",
-  "evidence_state": "sufficient"
+  "evaluation_time": "2026-09-14T00:00:00Z",
+  "evidence_state": "sufficient",
+  "effective_at": "2026-06-01T12:00:00Z",
+  "evidence_as_of": "2026-06-01T12:00:00Z"
 }
 ```
 
-A current query for the same exact material after 1 August can legitimately return `negative` because the propositions differ by evaluation time.
+A current query for the same exact material after 1 August can legitimately return `negative` because the propositions differ by historical subject time and record cutoff.
 
 If authoritative historical evidence for 1 June were unavailable or incomplete, the correct historical result would instead be `indeterminate`.
 
@@ -176,11 +246,15 @@ If authoritative historical evidence for 1 June were unavailable or incomplete, 
   "authority_id": "did:example:registry",
   "action": "provide-service",
   "resource": "urn:service:regulated",
-  "critical_context": ["verification_material", "jurisdiction_constraint"],
+  "critical_context": [
+    "verification_material",
+    "jurisdiction_constraint"
+  ],
   "context": {
     "verification_material": "urn:key:provider:current",
     "jurisdiction_constraint": "IN-WB"
-  }
+  },
+  "proposition_type": "authorization"
 }
 ```
 
@@ -271,19 +345,23 @@ Graph reachability is not recognition authority. A future propagation profile wo
   "authority_id": "did:example:registry",
   "action": "purchase",
   "resource": "urn:merchant:item:123",
-  "critical_context": ["principal_id", "delegation_evidence"],
+  "critical_context": [
+    "principal_id",
+    "delegation_evidence",
+    "time"
+  ],
   "context": {
     "principal_id": "did:example:consumer",
-    "delegation_evidence": "urn:evidence:delegation:1"
+    "delegation_evidence": "urn:evidence:delegation:1",
+    "time": "2026-09-14T00:00:00Z"
   },
-  "evaluation_time": "2026-09-14T00:00:00Z",
-  "required_profiles": ["candidate-delegated-authority"]
+  "proposition_type": "authorization"
 }
 ```
 
 ### Evaluation
 
-The processor keeps separate:
+The processor keeps separate, with verified processing support for `principal_id` and `delegation_evidence` required before evaluation:
 
 - runtime agent `did:example:agent-a`;
 - represented principal `did:example:consumer`;
@@ -293,7 +371,7 @@ The processor keeps separate:
 - authority `did:example:registry`; and
 - evaluation time.
 
-A valid agent identity and authentic delegation artifact do not by themselves establish the transaction proposition. The delegation must apply to the exact principal/agent/action/resource/time scope required by the active profile.
+A valid agent identity and authentic delegation artifact do not by themselves establish the transaction proposition. The delegation must apply to the exact principal/agent/action/resource/time scope required by the established processing contract.
 
 ### Positive case
 
@@ -301,8 +379,26 @@ If the evidence supports the exact proposition:
 
 ```json
 {
+  "evaluated_proposition": {
+    "trqp_version": "3.0-candidate",
+    "entity_id": "did:example:agent-a",
+    "authority_id": "did:example:registry",
+    "action": "purchase",
+    "resource": "urn:merchant:item:123",
+    "critical_context": [
+      "principal_id",
+      "delegation_evidence",
+      "time"
+    ],
+    "context": {
+      "principal_id": "did:example:consumer",
+      "delegation_evidence": "urn:evidence:delegation:1",
+      "time": "2026-09-14T00:00:00Z"
+    },
+    "proposition_type": "authorization"
+  },
   "decision": "positive",
-  "reason": "delegated-authority-supported",
+  "reason": "established",
   "authorized": true,
   "evaluation_time": "2026-09-14T00:00:00Z",
   "evidence_state": "sufficient"
@@ -329,12 +425,31 @@ New evaluations may use A2. Historical audit evidence for actions performed by A
 
 ## 12. Not applicable
 
-Suppose a registry rule covers licensed health-service providers but the request concerns an unrelated product category. If the applicable governance rule establishes that the proposition is outside its scope, the processor may return:
+Suppose a registry rule covers licensed health-service providers but the request concerns an unrelated product category. If the applicable governance rule establishes that the following authorization proposition is outside its scope, the processor may return:
 
 ```json
 {
+  "trqp_version": "3.0-candidate",
+  "entity_id": "did:example:provider",
+  "authority_id": "did:example:registry",
+  "action": "provide-service",
+  "resource": "urn:product:unrelated",
+  "proposition_type": "authorization"
+}
+```
+
+```json
+{
+  "evaluated_proposition": {
+    "trqp_version": "3.0-candidate",
+    "entity_id": "did:example:provider",
+    "authority_id": "did:example:registry",
+    "action": "provide-service",
+    "resource": "urn:product:unrelated",
+    "proposition_type": "authorization"
+  },
   "decision": "not-applicable",
-  "reason": "rule-not-applicable",
+  "reason": "outside-scope",
   "authorized": null,
   "evaluation_time": "2026-09-14T00:00:00Z",
   "evidence_state": "sufficient"
@@ -355,10 +470,17 @@ A typical positive response may include bounded provenance:
 
 ```json
 {
+  "evaluated_proposition": {
+    "trqp_version": "3.0-candidate",
+    "entity_id": "did:example:provider",
+    "authority_id": "did:example:registry",
+    "action": "provide-service",
+    "resource": "urn:service:regulated",
+    "proposition_type": "authorization"
+  },
   "decision": "positive",
   "reason": "evidence-supports-proposition",
   "authorized": true,
-  "recognized": false,
   "evaluation_time": "2026-09-14T00:00:00Z",
   "evidence_state": "sufficient",
   "evidence": [
@@ -389,7 +511,7 @@ For each example above, an implementation should be able to identify:
 
 ## 16. RC validation contract
 
-The release validation pass should parse machine-readable fixtures, validate candidate request/response examples against proposal-grade schemas where applicable, and fail when schema/prose drift would require deletion or reinterpretation of decision-critical fields. Any remaining upstream naming difference must be recorded as an authority boundary rather than hidden by modifying the semantic example.
+`python scripts/validate-v3-examples.py` parses every JSON request and response in this page, checks the public standalone HTTP schemas, compares each response echo with its issued request, and runs the relying consumer. It supplies the stated verified bitemporal or agent-context negotiation as fixture input; it does not prove source authority, evidence completeness, or publisher authenticity. Upstream naming differences remain an authority boundary rather than a reason to reinterpret a semantic example.
 
 See also:
 
