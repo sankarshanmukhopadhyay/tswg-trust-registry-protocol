@@ -190,3 +190,18 @@ test('independent capability validators reject malformed, future and invalid-clo
   assert.deepEqual(independent.inspectCapability(document(), { ...policy, now: '2026-02-30T00:00:00Z' }),
     validateCapabilityDocument(document(), { ...policy, now: '2026-02-30T00:00:00Z' }));
 });
+
+test('missing publisher policy rejects direct discovery to candidate negotiation in both validators', () => {
+  for (const badPolicy of [{ now: NOW }, { now: NOW, authorized_publishers: [] },
+    { now: NOW, authorized_publishers: 'did:example:operator' }]) {
+    assert.deepEqual(validateCapabilityDocument(document(), badPolicy),
+      { valid: false, reason: 'discovery-policy-incomplete' });
+    assert.deepEqual(independent.inspectCapability(document(), badPolicy),
+      { valid: false, reason: 'discovery-policy-incomplete' });
+    const negotiated = validateAndNegotiateCapability(document(), request(), badPolicy);
+    assert.equal(negotiated.admitted, false);
+    assert.equal(negotiated.route, 'reject');
+    assert.equal(negotiated.reason, 'discovery-policy-incomplete');
+  }
+  assert.equal(validateAndNegotiateCapability(document(), request(), policy).admitted, true);
+});
