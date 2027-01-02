@@ -178,3 +178,17 @@ test('development result with unknown reason or ambiguous time is not silently c
   assert.throws(() => serializeDevelopmentResponse(base, { ...legacy, reason:'evidence-unknown',
     evaluation_time:'2026-12-25T00:00:00Z' }), /ambiguous development/);
 });
+
+test('processing Problem never carries semantic-result fields, even when no decision member is present', () => {
+  const problem = { type: 'about:blank', title: 'Source unavailable', status: 503 };
+  const forbidden = ["decision","authorized","recognized","evaluated_proposition","evaluation_time","evidence_state","evidence","grounding","effective_at","evidence_as_of"];
+  for (const field of forbidden) {
+    const mixed = { ...problem, [field]: field === 'evidence' || field === 'grounding' ? [] : 'unexpected' };
+    const checked = classifyCandidateHttpResponse(base, 503, 'application/problem+json', mixed);
+    assert.equal(checked.valid, false, field);
+    assert.deepEqual(checked.errors, ['processing-problem-mismatch'], field);
+  }
+  assert.equal(classifyCandidateHttpResponse(base, 503, 'application/problem+json',
+    { ...problem, request_id: 'opaque-correlation', unsupported_profiles: ['profile-x'] }).kind,
+    'processing-failure');
+});

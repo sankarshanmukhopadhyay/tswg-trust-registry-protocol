@@ -370,7 +370,61 @@
     },
     "Problem": {
       "type": "object",
-      "description": "RFC 9457-style processing/transport problem; never a semantic negative by itself.",
+      "description": "RFC 9457-style processing/transport problem; never a semantic negative by itself. Semantic-result members are reserved and forbidden in processing errors; other Problem extensions remain permitted.",
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "decision"
+            ]
+          },
+          {
+            "required": [
+              "authorized"
+            ]
+          },
+          {
+            "required": [
+              "recognized"
+            ]
+          },
+          {
+            "required": [
+              "evaluated_proposition"
+            ]
+          },
+          {
+            "required": [
+              "evaluation_time"
+            ]
+          },
+          {
+            "required": [
+              "evidence_state"
+            ]
+          },
+          {
+            "required": [
+              "evidence"
+            ]
+          },
+          {
+            "required": [
+              "grounding"
+            ]
+          },
+          {
+            "required": [
+              "effective_at"
+            ]
+          },
+          {
+            "required": [
+              "evidence_as_of"
+            ]
+          }
+        ]
+      },
       "required": [
         "type",
         "title",

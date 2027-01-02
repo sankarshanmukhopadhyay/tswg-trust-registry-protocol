@@ -210,6 +210,17 @@ class LoopbackQualification(unittest.TestCase):
         _, _, _, judged = self.exchange(REQUEST, lambda _: (422, "application/problem+json",
             dict(problem, decision="negative")))
         self.assertFalse(judged["valid"])
+        for field in ['decision','authorized','recognized','evaluated_proposition','evaluation_time','evidence_state','evidence','grounding','effective_at','evidence_as_of']:
+            with self.subTest(field=field):
+                _, _, mixed, checked = self.exchange(REQUEST, lambda _, field=field: (
+                    422, "application/problem+json", dict(problem, **{field: "untrusted"})))
+                self.assertFalse(schema_valid("Problem", mixed))
+                self.assertFalse(checked["valid"])
+                self.assertEqual(checked["kind"], "invalid-http-contract")
+        _, _, extended, checked = self.exchange(REQUEST, lambda _: (
+            422, "application/problem+json", dict(problem, request_id="opaque-correlation")))
+        self.assertTrue(schema_valid("Problem", extended))
+        self.assertTrue(checked["valid"])
 
 
     def test_record_backed_producer_uses_exact_material_and_no_unproven_negative(self):

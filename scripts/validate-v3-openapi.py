@@ -87,6 +87,11 @@ def validate(source):
 
     if request.get("properties", {}).get("proposition_type", {}).get("enum") != ["authorization", "recognition"]:
         raise ValueError("proposition type must distinguish authorization and recognition")
+    problem = schemas["Problem"]
+    prohibited_problem = problem.get("not", {}).get("anyOf", [])
+    reserved = ["decision","authorized","recognized","evaluated_proposition","evaluation_time","evidence_state","evidence","grounding","effective_at","evidence_as_of"]
+    if not all({"required": [field]} in prohibited_problem for field in reserved):
+        raise ValueError("processing Problem permits semantic-result members")
     response = schemas["SemanticResponse"]
     prohibited = response.get("not", {}).get("anyOf", [])
     if not all({"required": [field]} in prohibited for field in ("time_evaluated", "time_requested")):
@@ -104,6 +109,13 @@ def validate(source):
 class ContractTests(unittest.TestCase):
     def test_current_contract_parses_and_resolves(self):
         validate(CONTRACT.read_text(encoding="utf-8"))
+
+    def test_semantic_fields_in_problem_mutation_fails(self):
+        source = CONTRACT.read_text(encoding="utf-8")
+        broken = source.replace("          - required: [evaluated_proposition]\n", "", 1)
+        self.assertNotEqual(source, broken)
+        with self.assertRaisesRegex(ValueError, "processing Problem permits semantic-result"):
+            validate(broken)
 
     def test_legacy_time_alias_mutation_fails(self):
         source = CONTRACT.read_text(encoding="utf-8")

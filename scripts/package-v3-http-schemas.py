@@ -52,6 +52,12 @@ class PackagingTests(unittest.TestCase):
         res = jsonschema.Draft202012Validator(package("SemanticResponse"), format_checker=jsonschema.FormatChecker())
         self.assertTrue(req.is_valid(request))
         self.assertTrue(res.is_valid(response))
+        problem = jsonschema.Draft202012Validator(package("Problem"))
+        base_problem = {"type": "about:blank", "title": "Unavailable", "status": 503}
+        self.assertTrue(problem.is_valid(base_problem))
+        self.assertTrue(problem.is_valid(dict(base_problem, request_id="opaque-correlation")))
+        for field in ["decision","authorized","recognized","evaluated_proposition","evaluation_time","evidence_state","evidence","grounding","effective_at","evidence_as_of"]:
+            self.assertFalse(problem.is_valid(dict(base_problem, **{field: "semantic-data"})), field)
         self.assertFalse(req.is_valid(dict(request, proposition_type="unknown")))
         self.assertFalse(res.is_valid(dict(response, time_evaluated=response["evaluation_time"])))
         self.assertFalse(res.is_valid(dict(response, evaluated_proposition=dict(request, entity_id=""))))

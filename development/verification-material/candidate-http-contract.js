@@ -119,6 +119,9 @@ function validateCandidateExchange(request, response, negotiation = {}) {
 }
 
 const PROBLEM_STATUSES = new Set([400, 406, 409, 422, 503]);
+// RFC 9457 extensions are permitted, but semantic-result members cannot
+// make a processing failure appear to carry a second trust determination.
+const RESERVED_SEMANTIC_PROBLEM_FIELDS = new Set(["decision","authorized","recognized","evaluated_proposition","evaluation_time","evidence_state","evidence","grounding","effective_at","evidence_as_of"]);
 function classifyCandidateHttpResponse(request, status, contentType, body, negotiation = {}) {
   const media = typeof contentType === 'string' ? contentType.split(';', 1)[0].trim().toLowerCase() : '';
   if (status === 200) {
@@ -130,8 +133,7 @@ function classifyCandidateHttpResponse(request, status, contentType, body, negot
   if (!PROBLEM_STATUSES.has(status) || media !== 'application/problem+json' ||
       !body || typeof body !== 'object' || Array.isArray(body) ||
       !text(body.type) || !text(body.title) || body.status !== status ||
-      Object.hasOwn(body, 'decision') || Object.hasOwn(body, 'authorized') ||
-      Object.hasOwn(body, 'recognized')) {
+      [...RESERVED_SEMANTIC_PROBLEM_FIELDS].some(field => Object.hasOwn(body, field))) {
     return { valid: false, kind: 'invalid-http-contract', errors: ['processing-problem-mismatch'] };
   }
   return { valid: true, kind: 'processing-failure', problem: body };
