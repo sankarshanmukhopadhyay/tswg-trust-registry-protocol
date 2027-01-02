@@ -12,11 +12,21 @@ function uniqueStrings(value, { allowEmpty = false } = {}) {
 
 function parseTime(value) {
   if (typeof value !== 'string') return NaN;
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-](\d{2}):(\d{2}))$/.exec(value);
+  if (!m) return NaN;
+  const [,year,month,day,hour,minute,second,,oh,om] = m;
+  const y=Number(year), mo=Number(month), d=Number(day);
+  const leap=y%4===0 && (y%100!==0||y%400===0);
+  const days=[0,31,leap?29:28,31,30,31,30,31,31,30,31,30,31];
+  if(mo<1||mo>12||d<1||d>days[mo]||
+      Number(hour)>23||Number(minute)>59||Number(second)>59||
+      (oh!==undefined&&(Number(oh)>23||Number(om)>59))) return NaN;
   return Date.parse(value);
 }
 
 function validateCapabilityDocument(document, options = {}) {
-  const now = options.now ? new Date(options.now).getTime() : Date.now();
+  const now = options.now === undefined ? Date.now() : parseTime(options.now);
+  if (!Number.isFinite(now)) return { valid: false, reason: 'invalid-discovery-clock' };
   const authorizedPublishers = options.authorized_publishers || [];
 
   if (!document || document.type !== CAPABILITY_DOCUMENT_TYPE) return { valid: false, reason: 'malformed-capability-document' };
@@ -37,6 +47,7 @@ function validateCapabilityDocument(document, options = {}) {
   const issued = parseTime(document.issued_at);
   const expires = parseTime(document.expires_at);
   if (!Number.isFinite(issued) || !Number.isFinite(expires) || issued >= expires) return { valid: false, reason: 'malformed-capability-document' };
+  if (issued > now) return { valid: false, reason: 'not-yet-valid-capability-metadata' };
   if (expires <= now) return { valid: false, reason: 'stale-capability-metadata' };
   if (authorizedPublishers.length > 0 && !authorizedPublishers.includes(document.publisher_id)) return { valid: false, reason: 'unauthorized-capability-publisher' };
 
