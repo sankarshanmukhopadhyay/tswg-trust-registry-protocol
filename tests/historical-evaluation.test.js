@@ -162,3 +162,19 @@ test('historical evaluator preserves leap-day, offset and half-open interval bou
   assert.equal(evaluateHistoricalMaterial(materialId, [valid],
     '2024-03-01T00:00:00+05:30', '2024-03-01T00:00:00Z').decision, HISTORICAL_DECISIONS.INDETERMINATE);
 });
+
+test('explicit invalid effective_until must not turn a bounded assertion into positive open-ended history', () => {
+  for (const invalid of [null, '', false, 0]) {
+    assert.throws(() => evaluateHistoricalMaterial(materialId, [
+      assertion({ effective_until: invalid, recorded_at: '2026-01-10T00:00:00Z' })
+    ], '2026-10-01T00:00:00Z', '2026-10-01T00:00:00Z'), {
+      name: 'TypeError'
+    }, 'effective_until=' + String(invalid));
+  }
+  const omitted = assertion({ effective_until: undefined, recorded_at: '2026-01-10T00:00:00Z' });
+  assert.equal(evaluateHistoricalMaterial(materialId, [omitted],
+    '2026-10-01T00:00:00Z', '2026-10-01T00:00:00Z').decision, HISTORICAL_DECISIONS.POSITIVE);
+  const bounded = assertion({ recorded_at: '2026-01-10T00:00:00Z' });
+  assert.equal(evaluateHistoricalMaterial(materialId, [bounded],
+    '2026-09-01T00:00:00Z', '2026-10-01T00:00:00Z').decision, HISTORICAL_DECISIONS.INDETERMINATE);
+});
