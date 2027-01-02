@@ -125,3 +125,16 @@ test('capability timestamps cannot be normalized or issued in the future', () =>
   assert.deepEqual(validateCapabilityDocument(document(), { ...options, now: '2026-02-30T00:00:00Z' }),
     { valid: false, reason: 'invalid-discovery-clock' });
 });
+
+test('missing, empty or malformed authorized-publisher policy cannot validate or admit discovery', () => {
+  for (const policy of [{ now: NOW }, { now: NOW, authorized_publishers: [] },
+                       { now: NOW, authorized_publishers: 'did:example:registry-alpha-operator' },
+                       { now: NOW, authorized_publishers: [null] }]) {
+    assert.deepEqual(validateCapabilityDocument(document(), policy),
+      { valid: false, reason: 'discovery-policy-incomplete' });
+    assert.deepEqual(reconcileCapabilityDocuments([document()], policy),
+      { resolved: false, reason: 'discovery-policy-incomplete' });
+    assert.equal(admitDiscoveredCapability({ trqp_version: '3.0-candidate' },
+      validateCapabilityDocument(document(), policy)).admitted, false);
+  }
+});
