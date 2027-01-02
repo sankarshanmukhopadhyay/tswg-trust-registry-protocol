@@ -19,6 +19,19 @@ function strings(value, allowEmpty = false) {
     && new Set(value).size === value.length;
 }
 
+function parsedCapabilityTime(value) {
+  if (typeof value !== 'string') return NaN;
+  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-](\d{2}):(\d{2}))$/.exec(value);
+  if (!parts) return NaN;
+  const year = +parts[1], month = +parts[2], day = +parts[3];
+  const lengths = [31, (year%4===0 && (year%100!==0 || year%400===0))?29:28,
+    31,30,31,30,31,31,30,31,30,31];
+  if (month<1 || month>12 || day<1 || day>lengths[month-1] ||
+      +parts[4]>23 || +parts[5]>59 || +parts[6]>59 ||
+      (parts[8]!==undefined && (+parts[8]>23 || +parts[9]>59))) return NaN;
+  return Date.parse(value);
+}
+
 function inspectCapability(doc, policy = {}) {
   if (!doc || doc.type !== 'trqp-capability-v1' || typeof doc.service_id !== 'string' || !doc.service_id || typeof doc.publisher_id !== 'string' || !doc.publisher_id) {
     return { valid: false, reason: 'malformed-capability-document' };
@@ -32,10 +45,12 @@ function inspectCapability(doc, policy = {}) {
   if (doc.processing_semantics !== undefined && !strings(doc.processing_semantics, true)) return { valid: false, reason: 'malformed-capability-document' };
   if (doc.supported_context !== undefined && !strings(doc.supported_context, true)) return { valid: false, reason: 'malformed-capability-document' };
 
-  const issued = Date.parse(doc.issued_at);
-  const expires = Date.parse(doc.expires_at);
+  const issued = parsedCapabilityTime(doc.issued_at);
+  const expires = parsedCapabilityTime(doc.expires_at);
   if (!Number.isFinite(issued) || !Number.isFinite(expires) || issued >= expires) return { valid: false, reason: 'malformed-capability-document' };
-  const now = policy.now ? Date.parse(policy.now) : Date.now();
+  const now = policy.now === undefined ? Date.now() : parsedCapabilityTime(policy.now);
+  if (!Number.isFinite(now)) return { valid: false, reason: 'invalid-discovery-clock' };
+  if (issued > now) return { valid: false, reason: 'not-yet-valid-capability-metadata' };
   if (expires <= now) return { valid: false, reason: 'stale-capability-metadata' };
   if (Array.isArray(policy.authorized_publishers) && policy.authorized_publishers.length && !policy.authorized_publishers.includes(doc.publisher_id)) {
     return { valid: false, reason: 'unauthorized-capability-publisher' };

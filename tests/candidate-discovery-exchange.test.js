@@ -43,3 +43,17 @@ test('cross-proposition substitution is refused after successful negotiation', (
   assert.deepEqual(check(capability, request, { ...response, evaluated_proposition: other }).errors,
     ['proposition-binding-mismatch']);
 });
+
+test('discovery-to-relying path rejects future and impossible capability timestamps before interpreting a positive', () => {
+  for (const changes of [
+    { issued_at: '2026-12-31T00:00:00Z', expires_at: '2027-01-02T00:00:00Z' },
+    { issued_at: '2026-02-30T00:00:00Z' },
+    { expires_at: '2026-12-32T00:00:00Z' }
+  ]) {
+    const result = check({ ...capability, ...changes });
+    assert.equal(result.valid, false);
+    assert.equal(result.errors.some(x => x.startsWith('candidate-negotiation-rejected:')), true);
+  }
+  assert.deepEqual(check(capability, request, response, { ...policy, now: '2026-12-32T00:00:00Z' }).errors,
+    ['candidate-negotiation-rejected:invalid-discovery-clock']);
+});

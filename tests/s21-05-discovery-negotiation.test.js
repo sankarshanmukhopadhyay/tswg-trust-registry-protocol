@@ -174,3 +174,19 @@ test('prevalidated capability can be negotiated without reinterpreting discovery
   assert.equal(result.admitted, true);
   assert.match(result.note, /processing contract only/);
 });
+
+test('independent capability validators reject malformed, future and invalid-clock evidence consistently', () => {
+  const bad = [
+    document({ issued_at: '2026-02-30T00:00:00Z' }),
+    document({ expires_at: '2026-09-31T00:00:00Z' }),
+    document({ issued_at: '2026-09-15T00:00:00Z', expires_at: '2026-09-16T00:00:00Z' })
+  ];
+  for (const doc of bad) {
+    const primary = validateCapabilityDocument(doc, policy);
+    const other = independent.inspectCapability(doc, policy);
+    assert.deepEqual(other, primary);
+    assert.equal(validateAndNegotiateCapability(doc, request(), policy).admitted, false);
+  }
+  assert.deepEqual(independent.inspectCapability(document(), { ...policy, now: '2026-02-30T00:00:00Z' }),
+    validateCapabilityDocument(document(), { ...policy, now: '2026-02-30T00:00:00Z' }));
+});
