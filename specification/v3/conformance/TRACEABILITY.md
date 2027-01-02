@@ -93,6 +93,19 @@ They validate wire shape, including the retired timestamp aliases, but do not
 prove that an echoed proposition matches the request or that negotiated authority
 and evidence support a semantic decision. These remain relying-consumer duties.
 
+
+A second local producer path in `scripts/qualify-v3-http-loopback.py` now evaluates
+repository-controlled scoped authorization records rather than unconditionally
+echoing a positive fixture. Over real loopback HTTP, a Python producer and
+JavaScript relying consumer exercise exact entity/authority/action/resource/
+verification-material binding, explicit revocation, conflicting and incomplete
+sources, non-authoritative records, unsupported critical context and profile
+processing errors. An unmatched scoped record yields `indeterminate`, never an
+authoritative negative by absence. This strengthens local cross-language
+producer/consumer evidence but **does not** establish an independently operated
+registry, evidence authenticity, real deployment, historical completeness or
+external organizational interoperability.
+
 ## Profile-scoped traceability rule
 
 A profile-specific requirement family is additional to core TRQP conformance and MUST remain traceable to a profile specification, executable evidence, and any external semantic authority on which the profile relies. Repository-local tests can prove that TRQP preserves the identifier boundary; they cannot redefine the meaning of an externally governed OID or URI.
