@@ -110,3 +110,18 @@ test('candidate capability declaration must expose negotiation semantics and con
     assert.deepEqual(result, { valid: false, reason: 'incomplete-candidate-capability' });
   }
 });
+
+test('capability timestamps cannot be normalized or issued in the future', () => {
+  for (const changes of [
+    { issued_at: '2026-02-30T00:00:00Z' },
+    { expires_at: '2026-09-31T00:00:00Z' },
+    { issued_at: '2026-09-15T00:00:00Z', expires_at: '2026-09-16T00:00:00Z' }
+  ]) {
+    const result = validateCapabilityDocument(document(changes), options);
+    assert.equal(result.valid, false);
+    assert.equal(result.reason, changes.issued_at === '2026-09-15T00:00:00Z'
+      ? 'not-yet-valid-capability-metadata' : 'malformed-capability-document');
+  }
+  assert.deepEqual(validateCapabilityDocument(document(), { ...options, now: '2026-02-30T00:00:00Z' }),
+    { valid: false, reason: 'invalid-discovery-clock' });
+});
