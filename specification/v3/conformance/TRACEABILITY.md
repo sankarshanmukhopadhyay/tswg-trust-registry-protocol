@@ -139,3 +139,13 @@ Automated validation MUST fail if an interoperability-affecting SHOULD is presen
 ## External evidence boundary
 
 Repository-local differential tests demonstrate internal consistency between independently structured local paths; they are not independent organizational interoperability. The latter remains an explicit external evidence path and MUST NOT be represented as green merely because local CI succeeds.
+
+## Processing Problem / semantic-result exclusion (candidate HTTP qualification)
+
+The public candidate HTTP `Problem` contract permits RFC 9457-style problem
+extensions, but reserves semantic-result members (`decision`, `authorized`, `recognized`, `evaluated_proposition`, `evaluation_time`, `evidence_state`, `evidence`, `grounding`, `effective_at`, `evidence_as_of`).
+A non-200 processing failure carrying these members is rejected by the OpenAPI-derived
+standalone JSON Schema and by the actual JavaScript relying consumer. The loopback
+HTTP test exercises both validators and confirms ordinary opaque Problem extensions
+remain usable. This qualifies the local `TRQP3-ERR-001` and `TRQP3-DEC-002`
+boundary; it does not authenticate an external producer or supply a semantic decision.
