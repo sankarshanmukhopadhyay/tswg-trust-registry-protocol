@@ -34,6 +34,7 @@ jobs:
           python scripts/validate-v3-openapi.py
           python scripts/qualify-v3-http-exchange.py
           python scripts/qualify-v3-http-loopback.py
+          python scripts/qualify-v3-http-transcript.py --self-test
           python scripts/validate-v3-examples.py
           python scripts/validate-v3-local-links.py
           python scripts/package-v3-http-schemas.py
