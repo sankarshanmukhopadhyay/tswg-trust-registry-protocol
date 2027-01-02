@@ -52,7 +52,9 @@ function createHistoricalAssertion(input) {
   if (!Object.values(HISTORICAL_STATES).includes(input.state)) throw new TypeError(`unsupported historical state: ${input.state}`);
   const from = parseTime(input.effective_from, 'effective_from');
   const recorded = input.recorded_at === undefined ? undefined : parseTime(input.recorded_at, 'recorded_at');
-  const until = input.effective_until ? parseTime(input.effective_until, 'effective_until') : undefined;
+  // Omission means open-ended. An explicit malformed endpoint does not.
+  const until = Object.hasOwn(input, 'effective_until') && input.effective_until !== undefined
+    ? parseTime(input.effective_until, 'effective_until') : undefined;
   if (until && until <= from) throw new TypeError('effective_until must be later than effective_from');
   return Object.freeze({
     verification_material_id: input.verification_material_id,
