@@ -52,7 +52,8 @@ function inspectCapability(doc, policy = {}) {
   if (!Number.isFinite(now)) return { valid: false, reason: 'invalid-discovery-clock' };
   if (issued > now) return { valid: false, reason: 'not-yet-valid-capability-metadata' };
   if (expires <= now) return { valid: false, reason: 'stale-capability-metadata' };
-  if (Array.isArray(policy.authorized_publishers) && policy.authorized_publishers.length && !policy.authorized_publishers.includes(doc.publisher_id)) {
+  if (!strings(policy.authorized_publishers)) return { valid: false, reason: 'discovery-policy-incomplete' };
+  if (!policy.authorized_publishers.includes(doc.publisher_id)) {
     return { valid: false, reason: 'unauthorized-capability-publisher' };
   }
 

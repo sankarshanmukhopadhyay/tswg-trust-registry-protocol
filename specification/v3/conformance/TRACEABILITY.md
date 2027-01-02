@@ -149,3 +149,15 @@ standalone JSON Schema and by the actual JavaScript relying consumer. The loopba
 HTTP test exercises both validators and confirms ordinary opaque Problem extensions
 remain usable. This qualifies the local `TRQP3-ERR-001` and `TRQP3-DEC-002`
 boundary; it does not authenticate an external producer or supply a semantic decision.
+
+## Publisher policy prerequisite for candidate discovery admission
+
+The reference capability validator and its separately structured local
+differential implementation require a non-empty, explicitly supplied
+`authorized_publishers` policy before returning an admission-usable
+capability result. An omitted, empty or malformed publisher policy cannot
+be interpreted as unrestricted trust. The discovery → negotiation and
+relying-consumer paths test this boundary. This is **local caller policy**,
+not cryptographic authentication of the capability response or independent
+establishment of registry authority. These remain deployment and external
+interoperability evidence obligations under `TRQP3-DISC-001`–`003`.
