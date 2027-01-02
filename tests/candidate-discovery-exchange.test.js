@@ -57,3 +57,12 @@ test('discovery-to-relying path rejects future and impossible capability timesta
   assert.deepEqual(check(capability, request, response, { ...policy, now: '2026-12-32T00:00:00Z' }).errors,
     ['candidate-negotiation-rejected:invalid-discovery-clock']);
 });
+
+test('an unconfigured publisher policy cannot turn a claimed capability into a relying-positive result', () => {
+  for (const missing of [{ now }, { now, authorized_publishers: [] }]) {
+    const result = check(capability, request, response, { ...missing,
+      expected_service_id: policy.expected_service_id,
+      expected_endpoint: policy.expected_endpoint });
+    assert.deepEqual(result, { valid: false, errors: ['discovery-policy-incomplete'] });
+  }
+});
