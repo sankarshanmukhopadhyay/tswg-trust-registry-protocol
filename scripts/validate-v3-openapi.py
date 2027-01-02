@@ -112,7 +112,7 @@ class ContractTests(unittest.TestCase):
 
     def test_semantic_fields_in_problem_mutation_fails(self):
         source = CONTRACT.read_text(encoding="utf-8")
-        broken = source.replace("          - required: [evaluated_proposition]\\n", "", 1)
+        broken = source.replace("          - required: [evaluated_proposition]\n", "", 1)
         self.assertNotEqual(source, broken)
         with self.assertRaisesRegex(ValueError, "processing Problem permits semantic-result"):
             validate(broken)
