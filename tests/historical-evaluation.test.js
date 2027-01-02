@@ -130,3 +130,35 @@ test('future-recorded duplicate does not change earlier as-known-at result', () 
   const result = evaluateHistoricalMaterial(materialId, [first, later], '2026-01-15T00:00:00Z', '2026-01-15T00:00:00Z');
   assert.equal(result.decision, HISTORICAL_DECISIONS.POSITIVE);
 });
+
+test('historical evaluator rejects impossible RFC3339 dates rather than normalizing them', () => {
+  const bad = ['2026-02-30T00:00:00Z', '2025-02-29T00:00:00Z',
+    '2026-04-31T00:00:00Z', '2026-12-25T24:00:00Z',
+    '2026-12-25T00:60:00Z', '2026-12-25T00:00:60Z',
+    '2026-12-25T00:00:00+24:00', '2026-12-25 00:00:00Z'];
+  for (const invalid of bad) {
+    assert.throws(() => evaluateHistoricalMaterial(materialId,
+      [assertion({ effective_from: invalid })], '2026-06-01T00:00:00Z'),
+      { name: 'TypeError' }, 'effective_from: ' + invalid);
+    assert.throws(() => evaluateHistoricalMaterial(materialId,
+      [assertion({ effective_until: invalid })], '2026-06-01T00:00:00Z'),
+      { name: 'TypeError' }, 'effective_until: ' + invalid);
+    assert.throws(() => evaluateHistoricalMaterial(materialId,
+      [assertion({ recorded_at: invalid })], '2026-06-01T00:00:00Z', '2026-06-01T00:00:00Z'),
+      { name: 'TypeError' }, 'recorded_at: ' + invalid);
+    assert.throws(() => evaluateHistoricalMaterial(materialId,
+      [assertion()], invalid), { name: 'TypeError' }, 'effective_at: ' + invalid);
+    assert.throws(() => evaluateHistoricalMaterial(materialId,
+      [assertion({ recorded_at: '2026-01-01T00:00:00Z' })], '2026-06-01T00:00:00Z', invalid),
+      { name: 'TypeError' }, 'evidence_as_of: ' + invalid);
+  }
+});
+
+test('historical evaluator preserves leap-day, offset and half-open interval boundaries', () => {
+  const valid = assertion({ effective_from: '2024-02-29T00:00:00+05:30',
+    effective_until: '2024-03-01T00:00:00+05:30', recorded_at: '2024-02-28T20:00:00Z' });
+  assert.equal(evaluateHistoricalMaterial(materialId, [valid],
+    '2024-02-29T00:00:00+05:30', '2024-02-28T20:00:00Z').decision, HISTORICAL_DECISIONS.POSITIVE);
+  assert.equal(evaluateHistoricalMaterial(materialId, [valid],
+    '2024-03-01T00:00:00+05:30', '2024-03-01T00:00:00Z').decision, HISTORICAL_DECISIONS.INDETERMINATE);
+});
