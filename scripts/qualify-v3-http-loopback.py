@@ -33,6 +33,77 @@ def semantic(request, **changes):
             "authorized": True, "evidence": [], **changes}
 
 
+
+# Deliberately record-backed local implementation, distinct from the echo
+# fixture. These are repository-controlled records, not authenticated registry
+# state or independently operated authority evidence.
+MATERIAL_REQUEST = {
+    **REQUEST,
+    "context": {"verification_material": "urn:key:one"},
+    "critical_context": ["verification_material"],
+}
+RECORD = {
+    "entity_id": MATERIAL_REQUEST["entity_id"],
+    "authority_id": MATERIAL_REQUEST["authority_id"],
+    "action": MATERIAL_REQUEST["action"],
+    "resource": MATERIAL_REQUEST["resource"],
+    "verification_material": "urn:key:one",
+    "source_id": "urn:example:record:1",
+    "state": "valid",
+    "authoritative": True,
+    "complete_for_scope": True,
+}
+
+
+def record_backed_reply(request, records):
+    """Local material-qualified producer. Unproven absence is never negative."""
+    if request.get("required_profiles"):
+        return 406, "application/problem+json", {
+            "type": "about:blank", "title": "Required profile unavailable", "status": 406}
+    context = request.get("context") or {}
+    critical = request.get("critical_context") or []
+    if not isinstance(context, dict) or not isinstance(critical, list) or (
+        "verification_material" not in critical or
+        not isinstance(context.get("verification_material"), str) or
+        any(key != "verification_material" for key in critical)
+    ):
+        return 422, "application/problem+json", {
+            "type": "about:blank", "title": "Unsupported material context", "status": 422}
+    dimensions = ("entity_id", "authority_id", "action", "resource")
+    matching = [
+        record for record in records
+        if all(record.get(key) == request.get(key) for key in dimensions)
+        and record.get("verification_material") == context["verification_material"]
+    ]
+    evidence = [{"source_id": record["source_id"],
+                 "authoritative": record.get("authoritative") is True,
+                 "complete_for_scope": record.get("complete_for_scope") is True}
+                for record in matching]
+    if not matching:
+        outcome = ("indeterminate", "evidence-incomplete", "incomplete")
+    elif any(record.get("authoritative") is not True for record in matching):
+        outcome = ("indeterminate", "source-non-authoritative", "non-authoritative")
+    elif any(record.get("complete_for_scope") is not True for record in matching):
+        outcome = ("indeterminate", "evidence-incomplete", "incomplete")
+    elif len(matching) != 1:
+        outcome = ("indeterminate", "evidence-conflicting", "conflicting")
+    elif matching[0].get("state") == "valid":
+        outcome = ("positive", "established", "sufficient")
+    elif matching[0].get("state") == "revoked":
+        outcome = ("negative", "revoked", "sufficient")
+    else:
+        outcome = ("indeterminate", "evidence-unknown", "unknown")
+    decision, reason, evidence_state = outcome
+    return 200, "application/json", {
+        "evaluated_proposition": request,
+        "decision": decision, "reason": reason,
+        "evaluation_time": "2026-12-25T00:00:00Z",
+        "evidence_state": evidence_state,
+        "authorized": decision == "positive",
+        "evidence": evidence,
+    }
+
+
 class FixtureHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length", "0")))
@@ -139,6 +210,66 @@ class LoopbackQualification(unittest.TestCase):
         _, _, _, judged = self.exchange(REQUEST, lambda _: (422, "application/problem+json",
             dict(problem, decision="negative")))
         self.assertFalse(judged["valid"])
+
+
+    def test_record_backed_producer_uses_exact_material_and_no_unproven_negative(self):
+        request = MATERIAL_REQUEST
+        status, _, body, judged = self.exchange(request, lambda r: record_backed_reply(r, [RECORD]))
+        self.assertEqual(status, 200)
+        self.assertTrue(schema_valid("SemanticResponse", body))
+        self.assertTrue(judged["valid"])
+        self.assertEqual(judged["response"]["decision"], "positive")
+
+        for change in (
+            {"resource": "credential:other"},
+            {"action": "revoke"},
+            {"entity_id": "did:example:other"},
+            {"authority_id": "did:example:other"},
+            {"context": {"verification_material": "urn:key:other"}},
+        ):
+            with self.subTest(change=change):
+                altered = dict(request, **change)
+                _, _, result, checked = self.exchange(
+                    altered, lambda r: record_backed_reply(r, [RECORD]))
+                self.assertTrue(checked["valid"])
+                self.assertEqual(result["decision"], "indeterminate")
+                self.assertEqual(result["evidence_state"], "incomplete")
+                self.assertFalse(result["authorized"])
+
+    def test_record_backed_producer_distinguishes_revocation_conflict_and_insufficiency(self):
+        fixtures = [
+            ([dict(RECORD, state="revoked")], "negative", "sufficient"),
+            ([dict(RECORD, complete_for_scope=False)], "indeterminate", "incomplete"),
+            ([dict(RECORD, authoritative=False)], "indeterminate", "non-authoritative"),
+            ([dict(RECORD), dict(RECORD, source_id="urn:example:record:conflict",
+                                state="revoked")], "indeterminate", "conflicting"),
+            ([dict(RECORD, state="unknown")], "indeterminate", "unknown"),
+            ([], "indeterminate", "incomplete"),
+        ]
+        for records, decision, evidence_state in fixtures:
+            with self.subTest(decision=decision, evidence_state=evidence_state):
+                _, _, result, checked = self.exchange(
+                    MATERIAL_REQUEST, lambda r: record_backed_reply(r, records))
+                self.assertTrue(schema_valid("SemanticResponse", result))
+                self.assertTrue(checked["valid"])
+                self.assertEqual(result["decision"], decision)
+                self.assertEqual(result["evidence_state"], evidence_state)
+                self.assertEqual(result["authorized"], False)
+
+    def test_record_backed_producer_rejects_unsupported_profile_or_context(self):
+        for request in (
+            dict(MATERIAL_REQUEST, required_profiles=["strict-audit"]),
+            dict(MATERIAL_REQUEST, context={"verification_material": "urn:key:one",
+                                           "jurisdiction": "XX"},
+                 critical_context=["verification_material", "jurisdiction"]),
+        ):
+            with self.subTest(request=request):
+                status, _, body, judged = self.exchange(
+                    request, lambda r: record_backed_reply(r, [RECORD]))
+                self.assertIn(status, (406, 422))
+                self.assertTrue(schema_valid("Problem", body))
+                self.assertTrue(judged["valid"])
+                self.assertEqual(judged["kind"], "processing-failure")
 
 
 if __name__ == "__main__":
