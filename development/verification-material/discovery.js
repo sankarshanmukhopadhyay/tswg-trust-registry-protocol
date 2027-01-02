@@ -27,7 +27,10 @@ function parseTime(value) {
 function validateCapabilityDocument(document, options = {}) {
   const now = options.now === undefined ? Date.now() : parseTime(options.now);
   if (!Number.isFinite(now)) return { valid: false, reason: 'invalid-discovery-clock' };
-  const authorizedPublishers = options.authorized_publishers || [];
+  // Parsing a claimed publisher identifier does not establish publisher authority.
+  // Caller policy is mandatory before returning an admission-usable capability.
+  const authorizedPublishers = options.authorized_publishers;
+  if (!uniqueStrings(authorizedPublishers)) return { valid: false, reason: 'discovery-policy-incomplete' };
 
   if (!document || document.type !== CAPABILITY_DOCUMENT_TYPE) return { valid: false, reason: 'malformed-capability-document' };
   if (typeof document.service_id !== 'string' || !document.service_id) return { valid: false, reason: 'malformed-capability-document' };
@@ -49,7 +52,7 @@ function validateCapabilityDocument(document, options = {}) {
   if (!Number.isFinite(issued) || !Number.isFinite(expires) || issued >= expires) return { valid: false, reason: 'malformed-capability-document' };
   if (issued > now) return { valid: false, reason: 'not-yet-valid-capability-metadata' };
   if (expires <= now) return { valid: false, reason: 'stale-capability-metadata' };
-  if (authorizedPublishers.length > 0 && !authorizedPublishers.includes(document.publisher_id)) return { valid: false, reason: 'unauthorized-capability-publisher' };
+  if (!authorizedPublishers.includes(document.publisher_id)) return { valid: false, reason: 'unauthorized-capability-publisher' };
 
   return {
     valid: true,
